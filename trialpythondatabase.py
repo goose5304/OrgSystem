@@ -830,7 +830,8 @@ class StudentOrgApp:
                         self.conn.rollback()
                         messagebox.showerror("Database Error", str(e))
 
-                ttk.Button(win, text="Save Changes", command=save_changes).grid(row=row, column=0, columnspan=2, pady=15)
+                ttk.Button(win, text="Save Changes", 
+                           command=save_changes).grid(row=row+1, column=0, columnspan=2, pady=15)
 
             except mariadb.Error as e:
                 messagebox.showerror("Error", str(e))
@@ -891,8 +892,6 @@ class StudentOrgApp:
                     self.conn.rollback()
                     messagebox.showerror("Error", str(e))
 
-            ttk.Button(win, text="Delete", command=delete).grid(row=3, column=0, columnspan=2, pady=10)
-
         ttk.Button(win, text="Load Member", command=load_orgs).grid(row=1, column=0, columnspan=2, pady=5)
 
 
@@ -903,10 +902,26 @@ class StudentOrgApp:
         self.fees_frame = ttk.Frame(self.payments_tab, padding="10")
         self.fees_frame.grid(row=0, column=0, sticky="nsew")
 
-        # Add Fee Button
-        ttk.Button(self.fees_frame, text="Add Payment", command=self.show_add_fee).grid(row=0, column=0, padx=5, pady=5, sticky="w")
-        # Add new button
-        ttk.Button(self.fees_frame, text="View Unpaid Fees", command=self.show_unpaid_fees).grid(row=0, column=1, padx=5, pady=5, sticky="w")
+        # Create left and right button frames
+        left_button_frame = ttk.Frame(self.fees_frame)
+        left_button_frame.grid(row=0, column=0, sticky="w")
+
+        right_button_frame = ttk.Frame(self.fees_frame)
+        right_button_frame.grid(row=0, column=1, sticky="e")
+
+        # Add buttons to left frame (CRUD operations)
+        ttk.Button(left_button_frame, text="Add Payment", 
+                   command=self.show_add_fee).grid(row=0, column=0, padx=5, pady=5)
+        ttk.Button(left_button_frame, text="Update Payment", 
+                   command=self.show_update_payment).grid(row=0, column=1, padx=5, pady=5)
+        ttk.Button(left_button_frame, text="Delete Payment", 
+                   command=self.show_delete_payment).grid(row=0, column=2, padx=5, pady=5)
+
+        # Add buttons to right frame (View operations)
+        ttk.Button(right_button_frame, text="View Unpaid Fees", 
+                   command=self.show_unpaid_fees).grid(row=0, column=0, padx=5, pady=5)
+        ttk.Button(right_button_frame, text="View Late Payments", 
+                   command=self.show_late_payments).grid(row=0, column=1, padx=5, pady=5)
 
         # Treeview for Fees
         cols = ("Bill No", "Student ID", "Org Name", "Semester", "Transaction Date", "Due Date",
@@ -915,12 +930,11 @@ class StudentOrgApp:
         for col in cols:
             self.fee_tree.heading(col, text=col)
             self.fee_tree.column(col, width=100, anchor=tk.CENTER)
-        self.fee_tree.grid(row=1, column=0, columnspan=4, sticky="nsew", pady=10)
+        self.fee_tree.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=10)
 
         # Configure layout weights
         self.fees_frame.rowconfigure(1, weight=1)
-        for i in range(4):
-            self.fees_frame.columnconfigure(i, weight=1)
+        self.fees_frame.columnconfigure(1, weight=1)  # This will push the right buttons to the right
 
         self.refresh_fee_data()
 
@@ -965,7 +979,7 @@ class StudentOrgApp:
             if label == "Organization":
                 ent = ttk.Combobox(win, values=get_org_options(), state="readonly")
             elif label == "Status":
-                ent = ttk.Combobox(win, values=["paid", "unpaid"], state="readonly")
+                ent = ttk.Combobox(win, values=["paid", "unpaid", "late"], state="readonly")
             elif label == "Semester":
                 ent = ttk.Combobox(win, values=["1", "2"], state="readonly") 
             else:
@@ -975,7 +989,11 @@ class StudentOrgApp:
 
         def validate_student():
             try:
-                student_id = int(entries["Student ID"].get().strip())
+                student_id = entries["Student ID"].get().strip()
+                if not student_id:
+                    messagebox.showerror("Error", "Student ID is required")
+                    return False
+                
                 self.cursor.execute("SELECT student_id FROM member WHERE student_id = ?", (student_id,))
                 if not self.cursor.fetchone():
                     messagebox.showerror("Error", "Student ID does not exist")
@@ -990,54 +1008,229 @@ class StudentOrgApp:
                 return
 
             try:
-                student_id = int(entries["Student ID"].get().strip())
+                # Get and validate all fields
+                student_id = entries["Student ID"].get().strip()
                 org_selection = entries["Organization"].get().strip()
+                semester = entries["Semester"].get()
+                trans_date = entries["Transaction Date (YYYY-MM-DD)"].get().strip()
+                due_date = entries["Due Date (YYYY-MM-DD)"].get().strip()
+                payment_date = entries["Date of Payment (optional)"].get().strip()
+                status = entries["Status"].get()
+                amount = entries["Amount"].get().strip()
+                purpose = entries["Purpose"].get().strip()
+
+                # Basic validation
                 if not org_selection:
                     messagebox.showerror("Error", "Please select an organization")
                     return
                 
-                org_id = int(org_selection.split(" - ")[0])
-                sem = int(entries["Semester"].get())
-                trans_date = entries["Transaction Date (YYYY-MM-DD)"].get().strip()
-                due_date = entries["Due Date (YYYY-MM-DD)"].get().strip()
-                date_of_payment = entries["Date of Payment (optional)"].get().strip() or None
-                status = entries["Status"].get().strip()
-                amount = float(entries["Amount"].get().strip())
-                purpose = entries["Purpose"].get().strip()
+                if not all([semester, trans_date, due_date, status, amount, purpose]):
+                    messagebox.showerror("Error", "Please fill all required fields")
+                    return
 
-                # Validate required fields
-                if not all([trans_date, due_date, status, amount, purpose]):
-                    messagebox.showerror("Error", "Please fill in all required fields")
+                # Extract org_id from the selection
+                org_id = int(org_selection.split(" - ")[0])
+
+                # Convert amount to float
+                try:
+                    amount = float(amount)
+                except ValueError:
+                    messagebox.showerror("Error", "Amount must be a number")
                     return
 
                 # Validate dates
                 try:
                     datetime.datetime.strptime(trans_date, "%Y-%m-%d")
                     datetime.datetime.strptime(due_date, "%Y-%m-%d")
-                    if date_of_payment:
-                        datetime.datetime.strptime(date_of_payment, "%Y-%m-%d")
+                    if payment_date:
+                        datetime.datetime.strptime(payment_date, "%Y-%m-%d")
                 except ValueError:
                     messagebox.showerror("Error", "Invalid date format. Use YYYY-MM-DD")
                     return
 
+                # Insert into database
                 self.cursor.execute("""
                     INSERT INTO fee (student_id, org_id, sem, transaction_date, due_date,
-                                    date_of_payment, status, amount, purpose)
+                                   date_of_payment, status, amount, purpose)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (student_id, org_id, sem, trans_date, due_date,
-                    date_of_payment, status, amount, purpose))
+                """, (student_id, org_id, semester, trans_date, due_date,
+                     payment_date if payment_date else None, status, amount, purpose))
+            
                 self.conn.commit()
                 messagebox.showinfo("Success", "Payment added successfully")
                 win.destroy()
                 self.refresh_fee_data()
+                
             except mariadb.Error as e:
                 self.conn.rollback()
                 messagebox.showerror("Database Error", f"Error adding payment: {e}")
-            except ValueError as e:
-                messagebox.showerror("Error", "Invalid input. Please check all fields.")
+            except Exception as e:
+                messagebox.showerror("Error", f"An error occurred: {e}")
 
         ttk.Button(win, text="Save", command=save).grid(row=len(labels), column=0, columnspan=2, pady=15)
 
+    def show_update_payment(self):
+        win = tk.Toplevel(self.root)
+        win.title("Update Payment Record")
+        win.geometry("500x600")
+
+        # Search frame
+        search_frame = ttk.LabelFrame(win, text="Search Payment", padding="10")
+        search_frame.grid(row=0, column=0, padx=10, pady=5, sticky="ew")
+
+        ttk.Label(search_frame, text="Bill Number:").grid(row=0, column=0, padx=5, pady=5)
+        bill_entry = ttk.Entry(search_frame)
+        bill_entry.grid(row=0, column=1, padx=5, pady=5)
+
+        # Update form frame
+        update_frame = ttk.LabelFrame(win, text="Payment Details", padding="10")
+        update_frame.grid(row=1, column=0, padx=10, pady=5, sticky="nsew")
+
+        labels = [
+            "Student ID", "Organization", "Semester", "Transaction Date",
+            "Due Date", "Date of Payment", "Status", "Amount", "Purpose"
+        ]
+        entries = {}
+
+        def save_changes():
+            try:
+                bill_num = bill_entry.get().strip()
+                student_id = entries["Student ID"].get().strip()
+                org_selection = entries["Organization"].get().strip()
+                org_id = int(org_selection.split(" - ")[0])
+                semester = entries["Semester"].get()
+                trans_date = entries["Transaction Date"].get().strip()
+                due_date = entries["Due Date"].get().strip()
+                payment_date = entries["Date of Payment"].get().strip() or None
+                status = entries["Status"].get()
+                amount = entries["Amount"].get().strip()
+                purpose = entries["Purpose"].get().strip()
+
+                # Validate inputs
+                if not all([bill_num, student_id, org_selection, semester, trans_date, 
+                       due_date, status, amount, purpose]):
+                    messagebox.showerror("Error", "Please fill all required fields")
+                    return
+
+                self.cursor.execute("""
+                    UPDATE fee 
+                    SET student_id=?, org_id=?, sem=?, transaction_date=?, 
+                        due_date=?, date_of_payment=?, status=?, amount=?, purpose=?
+                    WHERE bill_num=?
+                """, (student_id, org_id, semester, trans_date, due_date, 
+                      payment_date, status, amount, purpose, bill_num))
+                
+                self.conn.commit()
+                messagebox.showinfo("Success", "Payment record updated successfully")
+                win.destroy()
+                self.refresh_fee_data()
+
+            except Exception as e:
+                self.conn.rollback()
+                messagebox.showerror("Error", f"Failed to update payment: {e}")
+
+        def load_payment():
+            bill_num = bill_entry.get().strip()
+            if not bill_num:
+                messagebox.showerror("Error", "Please enter a bill number")
+                return
+
+            try:
+                self.cursor.execute("""
+                    SELECT f.*, o.name 
+                    FROM fee f
+                    JOIN org o ON f.org_id = o.org_id
+                    WHERE f.bill_num = ?
+                """, (bill_num,))
+                payment = self.cursor.fetchone()
+
+                if not payment:
+                    messagebox.showerror("Error", "Payment record not found")
+                    return
+
+                # Enable all entries and populate data
+                for entry in entries.values():
+                    entry.config(state="normal")
+
+                entries["Student ID"].insert(0, payment[1])
+                entries["Organization"].set(f"{payment[2]} - {payment[-1]}")  # org_id - org_name
+                entries["Semester"].set(str(payment[3]))
+                entries["Transaction Date"].insert(0, payment[4])
+                entries["Due Date"].insert(0, payment[5])
+                entries["Date of Payment"].insert(0, payment[6] if payment[6] else "")
+                entries["Status"].set(payment[7])
+                entries["Amount"].insert(0, payment[8])
+                entries["Purpose"].insert(0, payment[9])
+
+            except mariadb.Error as e:
+                messagebox.showerror("Database Error", f"Error loading payment: {e}")
+
+        ttk.Button(search_frame, text="Load Payment", command=load_payment).grid(row=0, column=2, padx=20, pady=5)
+
+        # Create form fields
+        row = 0
+        for label in labels:
+            ttk.Label(update_frame, text=f"{label}:").grid(row=row, column=0, padx=5, pady=5, sticky="e")
+            if label == "Organization":
+                entry = ttk.Combobox(update_frame, state="readonly")
+                self.cursor.execute("SELECT org_id, name FROM org")
+                orgs = self.cursor.fetchall()
+                entry['values'] = [f"{oid} - {name}" for oid, name in orgs]
+            elif label == "Status":
+                entry = ttk.Combobox(update_frame, values=["paid", "unpaid", "late"], state="readonly")
+            elif label == "Semester":
+                entry = ttk.Combobox(update_frame, values=["1", "2"], state="readonly")
+            else:
+                entry = ttk.Entry(update_frame)
+            entry.grid(row=row, column=1, padx=5, pady=5, sticky="w")
+            entries[label] = entry
+            row += 1
+
+        # Add Save Changes button
+        ttk.Button(update_frame, text="Save Changes", 
+                   command=save_changes).grid(row=row+1, column=0, columnspan=2, pady=15)
+
+    def show_delete_payment(self):
+        win = tk.Toplevel(self.root)
+        win.title("Delete Payment Record")
+        win.geometry("400x200")
+
+        ttk.Label(win, text="Enter Bill Number:").grid(row=0, column=0, padx=10, pady=10)
+        bill_entry = ttk.Entry(win)
+        bill_entry.grid(row=0, column=1, padx=10, pady=10)
+
+        def delete():
+            bill_num = bill_entry.get().strip()
+            if not bill_num:
+                messagebox.showerror("Error", "Please enter a bill number")
+                return
+
+            try:
+                # First check if the payment exists
+                self.cursor.execute("SELECT bill_num FROM fee WHERE bill_num = ?", (bill_num,))
+                if not self.cursor.fetchone():
+                    messagebox.showerror("Error", "Payment record not found")
+                    return
+
+                # Confirm deletion
+                if not messagebox.askyesno("Confirm Delete", 
+                    "Are you sure you want to delete this payment record?"):
+                    return
+
+                self.cursor.execute("DELETE FROM fee WHERE bill_num = ?", (bill_num,))
+                self.conn.commit()
+                messagebox.showinfo("Success", "Payment record deleted successfully")
+                win.destroy()
+                self.refresh_fee_data()
+
+            except mariadb.Error as e:
+                self.conn.rollback()
+                messagebox.showerror("Database Error", f"Error deleting payment: {e}")
+
+        # Add Delete button
+        ttk.Button(win, text="Delete", 
+                command=delete).grid(row=1, column=0, columnspan=2, pady=15)
+        
     def show_unpaid_fees(self):
         win = tk.Toplevel(self.root)
         win.title("View Unpaid Fees")
@@ -1126,6 +1319,115 @@ class StudentOrgApp:
 
                 if not results:
                     messagebox.showinfo("No Results", "No members found with unpaid fees")
+                    return
+
+                for row in results:
+                    tree.insert("", "end", values=row)
+
+            except mariadb.Error as e:
+                messagebox.showerror("Database Error", f"Error fetching data: {e}")
+            except ValueError:
+                messagebox.showerror("Error", "Invalid input format")
+
+        ttk.Button(filter_frame, text="Search", command=search).grid(row=0, column=6, padx=20, pady=5)
+
+        # Configure grid weights
+        win.grid_rowconfigure(1, weight=1)
+        win.grid_columnconfigure(0, weight=1)
+
+    def show_late_payments(self):
+        win = tk.Toplevel(self.root)
+        win.title("View Late Payments")
+        win.geometry("800x600")
+
+        # Create filter frame
+        filter_frame = ttk.Frame(win, padding="10")
+        filter_frame.grid(row=0, column=0, sticky="ew")
+
+        # Get org options
+        def get_org_options():
+            try:
+                self.cursor.execute("""
+                    SELECT DISTINCT o.org_id, o.name 
+                    FROM org o 
+                    ORDER BY o.name
+                """)
+                return [f"{org_id} - {name}" for org_id, name in self.cursor.fetchall()]
+            except mariadb.Error:
+                return []
+
+        # Create filter controls
+        ttk.Label(filter_frame, text="Organization:").grid(row=0, column=0, padx=5, pady=5)
+        org_combo = ttk.Combobox(filter_frame, values=get_org_options(), state="readonly")
+        org_combo.grid(row=0, column=1, padx=5, pady=5)
+
+        ttk.Label(filter_frame, text="Academic Year:").grid(row=0, column=2, padx=5, pady=5)
+        ay_entry = ttk.Entry(filter_frame)
+        ay_entry.grid(row=0, column=3, padx=5, pady=5)
+
+        ttk.Label(filter_frame, text="Semester:").grid(row=0, column=4, padx=5, pady=5)
+        sem_combo = ttk.Combobox(filter_frame, values=["1", "2"], state="readonly")
+        sem_combo.grid(row=0, column=5, padx=5, pady=5)
+
+        # Create Treeview for results
+        cols = ("Student ID", "Name", "Organization", "Due Date", "Payment Date", "Amount", "Purpose")
+        tree = ttk.Treeview(win, columns=cols, show="headings")
+        for col in cols:
+            tree.heading(col, text=col)
+            tree.column(col, width=100, anchor=tk.CENTER)
+        tree.grid(row=1, column=0, sticky="nsew", padx=10, pady=10)
+
+        # Add scrollbar
+        scrollbar = ttk.Scrollbar(win, orient="vertical", command=tree.yview)
+        scrollbar.grid(row=1, column=1, sticky="ns")
+        tree.configure(yscrollcommand=scrollbar.set)
+
+        def search():
+            # Clear previous results
+            for item in tree.get_children():
+                tree.delete(item)
+
+            org_selection = org_combo.get()
+            ay = ay_entry.get().strip()
+            sem = sem_combo.get()
+
+            # Require all fields
+            if not org_selection or not ay or not sem:
+                messagebox.showerror("Error", "Please fill in all filter criteria (Organization, Academic Year, and Semester)")
+                return
+
+            try:
+                # Update query - remove days_late from SELECT
+                query = """
+                    SELECT 
+                        m.student_id,
+                        CONCAT(m.fname, ' ', COALESCE(m.minit, ''), ' ', m.lname) as full_name,
+                        o.name as org_name,
+                        f.due_date,
+                        f.date_of_payment,
+                        f.amount,
+                        f.purpose
+                    FROM member m
+                    JOIN serves s ON m.student_id = s.student_id
+                    JOIN org o ON s.org_id = o.org_id
+                    JOIN fee f ON m.student_id = f.student_id 
+                        AND o.org_id = f.org_id 
+                        AND f.status = 'paid'
+                        AND f.date_of_payment > f.due_date
+                    WHERE o.org_id = ?
+                        AND YEAR(f.due_date) = ?
+                        AND f.sem = ?
+                    ORDER BY f.date_of_payment DESC
+                """
+                
+                org_id = int(org_selection.split(" - ")[0])
+                params = (org_id, ay, sem)
+
+                self.cursor.execute(query, params)
+                results = self.cursor.fetchall()
+
+                if not results:
+                    messagebox.showinfo("No Results", "No late payments found for the specified criteria")
                     return
 
                 for row in results:
