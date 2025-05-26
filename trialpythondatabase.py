@@ -18,20 +18,30 @@ class StudentOrgApp:
                 user="admin",
                 password="admin",
                 host="127.0.0.1",
-                database="127proj"
             )
             self.cursor = self.conn.cursor()
         except mariadb.Error as e:
             messagebox.showerror("Database Error", f"Error connecting to MariaDB: {e}")
             sys.exit(1)
 
-        self.notebook = ttk.Notebook(self.root)
-        self.notebook.grid(row=0, column=0, sticky="nsew")
+        self.member_notebook = ttk.Notebook(self.root)
+        self.member_notebook.grid(row=0, column=0, sticky="nsew")
 
-        self.members_tab = ttk.Frame(self.notebook)
-        self.notebook.add(self.members_tab, text="Members")
+        self.members_tab = ttk.Frame(self.member_notebook)
+        self.member_notebook.add(self.members_tab, text="Members")
+
+        self.payments_tab = ttk.Frame(self.member_notebook)
+        self.member_notebook.add(self.payments_tab, text="Fees and Payments")
+
+        # Remove these lines as we're using a single notebook
+        # self.payments_notebook = ttk.Notebook(self.root)
+        # self.payments_notebook.grid(row=0, column=0, sticky="nsew")
+        # self.payments_tab = ttk.Frame(self.payments_notebook)
+        # self.payments_notebook.add(self.members_tab, text="Fees and Payments")
 
         self._init_members_tab()
+        self._init_payments_tab()
+
 
     def _init_members_tab(self):
         frame = ttk.Frame(self.members_tab, padding="10")
@@ -78,8 +88,14 @@ class StudentOrgApp:
 
         def get_org_options():
             try:
-                self.cursor.execute("SELECT org_id, name FROM org")
-                return ["New Organization"] + [f"{org_id} - {name}" for org_id, name in self.cursor.fetchall()]
+                # Modified query to select distinct organizations
+                self.cursor.execute("""
+                    SELECT DISTINCT o.org_id, o.name 
+                    FROM org o 
+                    JOIN serves s ON o.org_id = s.org_id 
+                    ORDER BY o.name
+                """)
+                return [f"{org_id} - {name}" for org_id, name in self.cursor.fetchall()]
             except mariadb.Error:
                 return ["New Organization"]
 
@@ -322,7 +338,13 @@ class StudentOrgApp:
 
         def get_org_options():
             try:
-                self.cursor.execute("SELECT org_id, name FROM org")
+                # Modified query to select distinct organizations
+                self.cursor.execute("""
+                    SELECT DISTINCT o.org_id, o.name 
+                    FROM org o 
+                    JOIN serves s ON o.org_id = s.org_id 
+                    ORDER BY o.name
+                """)
                 return [f"{org_id} - {name}" for org_id, name in self.cursor.fetchall()]
             except:
                 return []
@@ -873,10 +895,256 @@ class StudentOrgApp:
         ttk.Button(win, text="Load Member", command=load_orgs).grid(row=1, column=0, columnspan=2, pady=5)
 
 
+    def _init_payments_tab(self):
+        self.payments_tab.rowconfigure(0, weight=1)
+        self.payments_tab.columnconfigure(0, weight=1)
+
+        self.fees_frame = ttk.Frame(self.payments_tab, padding="10")
+        self.fees_frame.grid(row=0, column=0, sticky="nsew")
+
+        # Add Fee Button
+        ttk.Button(self.fees_frame, text="Add Payment", command=self.show_add_fee).grid(row=0, column=0, padx=5, pady=5, sticky="w")
+        # Add new button
+        ttk.Button(self.fees_frame, text="View Unpaid Fees", command=self.show_unpaid_fees).grid(row=0, column=1, padx=5, pady=5, sticky="w")
+
+        # Treeview for Fees
+        cols = ("Bill No", "Student ID", "Org Name", "Semester", "Transaction Date", "Due Date",
+                "Payment Date", "Status", "Amount", "Purpose")
+        self.fee_tree = ttk.Treeview(self.fees_frame, columns=cols, show="headings")
+        for col in cols:
+            self.fee_tree.heading(col, text=col)
+            self.fee_tree.column(col, width=100, anchor=tk.CENTER)
+        self.fee_tree.grid(row=1, column=0, columnspan=4, sticky="nsew", pady=10)
+
+        # Configure layout weights
+        self.fees_frame.rowconfigure(1, weight=1)
+        for i in range(4):
+            self.fees_frame.columnconfigure(i, weight=1)
+
+        self.refresh_fee_data()
+
+    def refresh_fee_data(self):
+        for row in self.fee_tree.get_children():
+            self.fee_tree.delete(row)
+        try:
+            self.cursor.execute("""
+                SELECT f.bill_num, f.student_id, o.name, f.sem, f.transaction_date, f.due_date,
+                    f.date_of_payment, f.status, f.amount, f.purpose
+                FROM fee f
+                JOIN org o ON f.org_id = o.org_id
+            """)
+            for row in self.cursor.fetchall():
+                self.fee_tree.insert("", "end", values=row)
+        except mariadb.Error as e:
+            messagebox.showerror("Database Error", f"Error loading fees: {e}")
+
+    def show_add_fee(self):
+        win = tk.Toplevel(self.root)
+        win.title("Add Payment")
+        win.geometry("400x500")
+
+        # Get org options
+        def get_org_options():
+            try:
+                self.cursor.execute("SELECT org_id, name FROM org")
+                return [f"{org_id} - {name}" for org_id, name in self.cursor.fetchall()]
+            except mariadb.Error:
+                return []
+
+        labels = [
+            "Student ID", "Organization", "Semester", "Transaction Date (YYYY-MM-DD)",
+            "Due Date (YYYY-MM-DD)", "Date of Payment (optional)",
+            "Status", "Amount", "Purpose"
+        ]
+        entries = {}
+
+        # Create form fields
+        for i, label in enumerate(labels):
+            ttk.Label(win, text=label).grid(row=i, column=0, padx=5, pady=5, sticky=tk.E)
+            if label == "Organization":
+                ent = ttk.Combobox(win, values=get_org_options(), state="readonly")
+            elif label == "Status":
+                ent = ttk.Combobox(win, values=["paid", "unpaid"], state="readonly")
+            elif label == "Semester":
+                ent = ttk.Combobox(win, values=["1", "2"], state="readonly") 
+            else:
+                ent = ttk.Entry(win)
+            ent.grid(row=i, column=1, padx=5, pady=5, sticky=tk.W)
+            entries[label] = ent
+
+        def validate_student():
+            try:
+                student_id = int(entries["Student ID"].get().strip())
+                self.cursor.execute("SELECT student_id FROM member WHERE student_id = ?", (student_id,))
+                if not self.cursor.fetchone():
+                    messagebox.showerror("Error", "Student ID does not exist")
+                    return False
+                return True
+            except ValueError:
+                messagebox.showerror("Error", "Invalid Student ID format")
+                return False
+
+        def save():
+            if not validate_student():
+                return
+
+            try:
+                student_id = int(entries["Student ID"].get().strip())
+                org_selection = entries["Organization"].get().strip()
+                if not org_selection:
+                    messagebox.showerror("Error", "Please select an organization")
+                    return
+                
+                org_id = int(org_selection.split(" - ")[0])
+                sem = int(entries["Semester"].get())
+                trans_date = entries["Transaction Date (YYYY-MM-DD)"].get().strip()
+                due_date = entries["Due Date (YYYY-MM-DD)"].get().strip()
+                date_of_payment = entries["Date of Payment (optional)"].get().strip() or None
+                status = entries["Status"].get().strip()
+                amount = float(entries["Amount"].get().strip())
+                purpose = entries["Purpose"].get().strip()
+
+                # Validate required fields
+                if not all([trans_date, due_date, status, amount, purpose]):
+                    messagebox.showerror("Error", "Please fill in all required fields")
+                    return
+
+                # Validate dates
+                try:
+                    datetime.datetime.strptime(trans_date, "%Y-%m-%d")
+                    datetime.datetime.strptime(due_date, "%Y-%m-%d")
+                    if date_of_payment:
+                        datetime.datetime.strptime(date_of_payment, "%Y-%m-%d")
+                except ValueError:
+                    messagebox.showerror("Error", "Invalid date format. Use YYYY-MM-DD")
+                    return
+
+                self.cursor.execute("""
+                    INSERT INTO fee (student_id, org_id, sem, transaction_date, due_date,
+                                    date_of_payment, status, amount, purpose)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (student_id, org_id, sem, trans_date, due_date,
+                    date_of_payment, status, amount, purpose))
+                self.conn.commit()
+                messagebox.showinfo("Success", "Payment added successfully")
+                win.destroy()
+                self.refresh_fee_data()
+            except mariadb.Error as e:
+                self.conn.rollback()
+                messagebox.showerror("Database Error", f"Error adding payment: {e}")
+            except ValueError as e:
+                messagebox.showerror("Error", "Invalid input. Please check all fields.")
+
+        ttk.Button(win, text="Save", command=save).grid(row=len(labels), column=0, columnspan=2, pady=15)
+
+    def show_unpaid_fees(self):
+        win = tk.Toplevel(self.root)
+        win.title("View Unpaid Fees")
+        win.geometry("800x600")
+
+        # Create frame for filters
+        filter_frame = ttk.Frame(win, padding="10")
+        filter_frame.grid(row=0, column=0, sticky="ew")
+
+        # Get org options
+        def get_org_options():
+            try:
+                self.cursor.execute("""
+                    SELECT DISTINCT o.org_id, o.name 
+                    FROM org o 
+                    ORDER BY o.name
+                """)
+                return [f"{org_id} - {name}" for org_id, name in self.cursor.fetchall()]
+            except mariadb.Error:
+                return []
+
+        # Create filter controls
+        ttk.Label(filter_frame, text="Organization:").grid(row=0, column=0, padx=5, pady=5)
+        org_combo = ttk.Combobox(filter_frame, values=get_org_options(), state="readonly")
+        org_combo.grid(row=0, column=1, padx=5, pady=5)
+
+        ttk.Label(filter_frame, text="Academic Year:").grid(row=0, column=2, padx=5, pady=5)
+        ay_entry = ttk.Entry(filter_frame)
+        ay_entry.grid(row=0, column=3, padx=5, pady=5)
+
+        ttk.Label(filter_frame, text="Semester:").grid(row=0, column=4, padx=5, pady=5)
+        sem_combo = ttk.Combobox(filter_frame, values=["1", "2"], state="readonly")
+        sem_combo.grid(row=0, column=5, padx=5, pady=5)
+
+        # Create Treeview for results
+        cols = ("Student ID", "Name", "Organization", "Due Date", "Amount", "Purpose")
+        tree = ttk.Treeview(win, columns=cols, show="headings")
+        for col in cols:
+            tree.heading(col, text=col)
+            tree.column(col, width=120, anchor=tk.CENTER)
+        tree.grid(row=1, column=0, sticky="nsew", padx=10, pady=10)
+
+        # Add scrollbar
+        scrollbar = ttk.Scrollbar(win, orient="vertical", command=tree.yview)
+        scrollbar.grid(row=1, column=1, sticky="ns")
+        tree.configure(yscrollcommand=scrollbar.set)
+
+        def search():
+            # Clear previous results
+            for item in tree.get_children():
+                tree.delete(item)
+
+            org_selection = org_combo.get()
+            ay = ay_entry.get().strip()
+            sem = sem_combo.get()
+
+            # Require all fields
+            if not org_selection or not ay or not sem:
+                messagebox.showerror("Error", "Please fill in all filter criteria (Organization, Academic Year, and Semester)")
+                return
+
+            try:
+                query = """
+                    SELECT m.student_id, 
+                           CONCAT(m.fname, ' ', COALESCE(m.minit, ''), ' ', m.lname) as full_name,
+                           o.name as org_name,
+                           f.due_date,
+                           f.amount,
+                           f.purpose
+                    FROM member m
+                    JOIN serves s ON m.student_id = s.student_id
+                    JOIN org o ON s.org_id = o.org_id
+                    JOIN fee f ON m.student_id = f.student_id 
+                        AND o.org_id = f.org_id 
+                        AND f.status = 'unpaid'
+                    WHERE o.org_id = ?
+                        AND YEAR(f.due_date) = ?
+                        AND f.sem = ?
+                """
+                
+                org_id = int(org_selection.split(" - ")[0])
+                params = (org_id, ay, sem)
+
+                self.cursor.execute(query, params)
+                results = self.cursor.fetchall()
+
+                if not results:
+                    messagebox.showinfo("No Results", "No members found with unpaid fees")
+                    return
+
+                for row in results:
+                    tree.insert("", "end", values=row)
+
+            except mariadb.Error as e:
+                messagebox.showerror("Database Error", f"Error fetching data: {e}")
+            except ValueError:
+                messagebox.showerror("Error", "Invalid input format")
+
+        ttk.Button(filter_frame, text="Search", command=search).grid(row=0, column=6, padx=20, pady=5)
+
+        # Configure grid weights
+        win.grid_rowconfigure(1, weight=1)
+        win.grid_columnconfigure(0, weight=1)
+
+
 def main():
     root = tk.Tk()
     app = StudentOrgApp(root)
     root.mainloop()
 
-if __name__ == "__main__":
-    main()
+main()
