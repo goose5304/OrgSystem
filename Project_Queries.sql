@@ -41,18 +41,19 @@ CREATE TABLE IF NOT EXISTS org (
 
 -- Fee Table
 CREATE TABLE IF NOT EXISTS fee (
-	bill_num INT(4) AUTO_INCREMENT PRIMARY KEY,
-	student_id INT(9) NOT NULL,
-	org_id INT(3) NOT NULL,
-	sem INT(1) NOT NULL,
-	transaction_date DATE NOT NULL,
-	due_date DATE NOT NULL,
-	date_of_payment DATE,
-	status VARCHAR(6) NOT NULL,
-	amount DECIMAL(10,2) NOT NULL,
-	purpose VARCHAR(15) NOT NULL,
-	CONSTRAINT fee_org_org_id FOREIGN KEY(org_id) REFERENCES org(org_id),
-	CONSTRAINT fee_member_student_id FOREIGN KEY(student_id) REFERENCES member(student_id)
+    bill_num INT(4) AUTO_INCREMENT PRIMARY KEY,
+    student_id INT(9) NOT NULL,
+    org_id INT(3) NOT NULL,
+    ay VARCHAR(5) NOT NULL,  -- Added academic year field (format: yyyy-yyyy)
+    sem INT(1) NOT NULL,
+    transaction_date DATE NOT NULL,
+    due_date DATE NOT NULL,
+    date_of_payment DATE,
+    status VARCHAR(6) NOT NULL,
+    amount DECIMAL(10,2) NOT NULL,
+    purpose VARCHAR(15) NOT NULL,
+    CONSTRAINT fee_org_org_id FOREIGN KEY(org_id) REFERENCES org(org_id),
+    CONSTRAINT fee_member_student_id FOREIGN KEY(student_id) REFERENCES member(student_id)
 );
 
 -- Serves Table

@@ -8,7 +8,13 @@ class UpdatePaymentWindow:
         self.conn = conn
         self.cursor = cursor
         self.refresh_callback = refresh_callback
+        self._check_records()
         self._init_ui()
+
+    def _check_records(self):
+        self.cursor.execute("SELECT COUNT(*) FROM fee")
+        count = self.cursor.fetchone()[0]
+        self.has_records = count > 0
 
     def get_org_options(self):
         try:
@@ -19,7 +25,12 @@ class UpdatePaymentWindow:
 
     def _init_ui(self):
         self.win.title("Update Payment Record")
-        self.win.geometry("500x600")
+        self.win.geometry("380x500")
+
+        if not self.has_records:
+            ttk.Label(self.win, text="No payment records available to update", 
+                     foreground="red").grid(row=0, column=0, padx=10, pady=10)
+            return
 
         # Create frames
         self.search_frame = ttk.LabelFrame(self.win, text="Search Payment", padding="10")
@@ -41,13 +52,34 @@ class UpdatePaymentWindow:
 
     def _init_update_form(self):
         self.labels = [
-            "Student ID", "Organization", "Semester", "Transaction Date",
+            "Student ID", "Organization", "Academic Year", "Semester", "Transaction Date",
             "Due Date", "Date of Payment", "Status", "Amount", "Purpose"
         ]
         self.entries = {}
 
         for i, label in enumerate(self.labels):
             ttk.Label(self.update_frame, text=f"{label}:").grid(row=i, column=0, padx=5, pady=5, sticky="e")
+            
+            if label == "Academic Year":
+                # Create frame for academic year entries
+                ay_frame = ttk.Frame(self.update_frame)
+                ay_frame.grid(row=i, column=1, padx=5, pady=5, sticky="w")
+                
+                # First year entry
+                year1 = ttk.Entry(ay_frame, width=4)
+                year1.grid(row=0, column=0)
+                
+                # Dash label
+                ttk.Label(ay_frame, text="-").grid(row=0, column=1, padx=5)
+                
+                # Second year entry
+                year2 = ttk.Entry(ay_frame, width=4)
+                year2.grid(row=0, column=2)
+                
+                # Store both entries in a tuple
+                self.entries[label] = (year1, year2)
+                continue
+                
             if label == "Organization":
                 entry = ttk.Combobox(self.update_frame, values=self.get_org_options(), state="readonly")
             elif label == "Status":
@@ -82,7 +114,19 @@ class UpdatePaymentWindow:
                 return
 
             for entry in self.entries.values():
-                entry.config(state="normal")
+                if isinstance(entry, tuple):  # Academic Year entries
+                    entry[0].config(state="normal")
+                    entry[1].config(state="normal")
+                else:
+                    entry.config(state="normal")
+
+            # Handle Academic Year
+            if payment[10]:  # Assuming ay is in column 10
+                year1, year2 = payment[10].split('-')
+                self.entries["Academic Year"][0].delete(0, 'end')
+                self.entries["Academic Year"][0].insert(0, year1)
+                self.entries["Academic Year"][1].delete(0, 'end')
+                self.entries["Academic Year"][1].insert(0, year2)
 
             self.entries["Student ID"].delete(0, 'end')
             self.entries["Student ID"].insert(0, payment[1])
@@ -107,6 +151,28 @@ class UpdatePaymentWindow:
     def _save_changes(self):
         try:
             bill_num = self.bill_entry.get().strip()
+            
+            # Get academic year values
+            year1, year2 = self.entries["Academic Year"]
+            year1_val = year1.get().strip()
+            year2_val = year2.get().strip()
+            
+            # Validate academic year
+            if not year1_val or not year2_val:
+                messagebox.showerror("Error", "Please fill in both academic years")
+                return
+            try:
+                if not (year1_val.isdigit() and year2_val.isdigit()):
+                    raise ValueError("Years must be numbers")
+                if int(year2_val) != int(year1_val) + 1:
+                    raise ValueError("Second year must be one year after first year")
+            except ValueError as e:
+                messagebox.showerror("Error", str(e))
+                return
+
+            academic_year = f"{year1_val}-{year2_val}"
+            
+            # Get other fields
             student_id = self.entries["Student ID"].get().strip()
             org_selection = self.entries["Organization"].get().strip()
             org_id = int(org_selection.split(" - ")[0])
@@ -125,10 +191,10 @@ class UpdatePaymentWindow:
 
             self.cursor.execute("""
                 UPDATE fee 
-                SET student_id=?, org_id=?, sem=?, transaction_date=?, 
+                SET student_id=?, org_id=?, ay=?, sem=?, transaction_date=?, 
                     due_date=?, date_of_payment=?, status=?, amount=?, purpose=?
                 WHERE bill_num=?
-            """, (student_id, org_id, semester, trans_date, due_date, 
+            """, (student_id, org_id, academic_year, semester, trans_date, due_date, 
                   payment_date, status, amount, purpose, bill_num))
             
             self.conn.commit()

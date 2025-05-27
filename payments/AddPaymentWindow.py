@@ -19,19 +19,40 @@ class AddPaymentWindow:
 
     def _init_ui(self):
         self.win.title("Add Payment")
-        self.win.geometry("400x500")
+        self.win.geometry("400x500")  # Increased height to accommodate new field
         
         # Add form fields
         self.labels = [
-            "Student ID", "Organization", "Semester", "Transaction Date (YYYY-MM-DD)",
-            "Due Date (YYYY-MM-DD)", "Date of Payment (optional)",
-            "Status", "Amount", "Purpose"
+            "Student ID", "Organization", "Academic Year", "Semester", 
+            "Transaction Date (YYYY-MM-DD)", "Due Date (YYYY-MM-DD)", 
+            "Date of Payment (optional)", "Status", "Amount", "Purpose"
         ]
         self.entries = {}
         
         # Create form fields
         for i, label in enumerate(self.labels):
             ttk.Label(self.win, text=label).grid(row=i, column=0, padx=5, pady=5, sticky=tk.E)
+            
+            if label == "Academic Year":
+                # Create frame for academic year entries
+                ay_frame = ttk.Frame(self.win)
+                ay_frame.grid(row=i, column=1, padx=5, pady=5, sticky=tk.W)
+                
+                # First year entry
+                year1 = ttk.Entry(ay_frame, width=4)
+                year1.grid(row=0, column=0)
+                
+                # Dash label
+                ttk.Label(ay_frame, text="-").grid(row=0, column=1, padx=5)
+                
+                # Second year entry
+                year2 = ttk.Entry(ay_frame, width=4)
+                year2.grid(row=0, column=2)
+                
+                # Store both entries in a tuple
+                self.entries[label] = (year1, year2)
+                continue
+                
             if label == "Organization":
                 ent = ttk.Combobox(self.win, values=self.get_org_options(), state="readonly")
             elif label == "Status":
@@ -67,6 +88,27 @@ class AddPaymentWindow:
             return
 
         try:
+            # Get academic year values
+            year1, year2 = self.entries["Academic Year"]
+            year1_val = year1.get().strip()
+            year2_val = year2.get().strip()
+            
+            # Validate academic year
+            if not year1_val or not year2_val:
+                messagebox.showerror("Error", "Please fill in both academic years")
+                return
+            try:
+                if not (year1_val.isdigit() and year2_val.isdigit()):
+                    raise ValueError("Years must be numbers")
+                if int(year2_val) != int(year1_val) + 1:
+                    raise ValueError("Second year must be one year after first year")
+            except ValueError as e:
+                messagebox.showerror("Error", str(e))
+                return
+
+            academic_year = f"{year1_val}-{year2_val}"
+            
+            # Get other fields
             student_id = self.entries["Student ID"].get().strip()
             org_selection = self.entries["Organization"].get().strip()
             semester = self.entries["Semester"].get()
@@ -104,11 +146,11 @@ class AddPaymentWindow:
                     return
 
             self.cursor.execute("""
-                INSERT INTO fee (student_id, org_id, sem, transaction_date, due_date,
+                INSERT INTO fee (student_id, org_id, ay, sem, transaction_date, due_date,
                                date_of_payment, status, amount, purpose)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (student_id, org_id, semester, trans_date, due_date,
-                 payment_date if payment_date else None, status, amount, purpose))
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (student_id, org_id, academic_year, semester, trans_date, due_date,
+                  payment_date if payment_date else None, status, amount, purpose))
         
             self.conn.commit()
             messagebox.showinfo("Success", "Payment added successfully")

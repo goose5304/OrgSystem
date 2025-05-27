@@ -1,5 +1,6 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
+import datetime
 
 class PaymentSummaryWindow:
     def __init__(self, parent, conn, cursor):
@@ -23,100 +24,179 @@ class PaymentSummaryWindow:
         self.win.title("Payment Summary")
         self.win.geometry("800x600")
 
-        # Create filter frame
-        filter_frame = ttk.LabelFrame(self.win, text="Filters", padding="10")
-        filter_frame.grid(row=0, column=0, padx=10, pady=5, sticky="ew")
+        # Create notebook for tabs
+        self.notebook = ttk.Notebook(self.win)
+        self.notebook.pack(fill='both', expand=True, padx=10, pady=5)
 
-        # Add filter controls
+        # Create frames for each section
+        self.total_fees_frame = ttk.Frame(self.notebook)
+        self.highest_debt_frame = ttk.Frame(self.notebook)
+
+        self.notebook.add(self.total_fees_frame, text="Total Fees Summary")
+        self.notebook.add(self.highest_debt_frame, text="Highest Debt Members")
+
+        self._init_total_fees_section()
+        self._init_highest_debt_section()
+
+    def _init_total_fees_section(self):
+        # Filter frame
+        filter_frame = ttk.LabelFrame(self.total_fees_frame, text="Filters", padding="10")
+        filter_frame.pack(fill='x', padx=5, pady=5)
+
+        # Organization selection
         ttk.Label(filter_frame, text="Organization:").grid(row=0, column=0, padx=5, pady=5)
-        self.org_combo = ttk.Combobox(filter_frame, values=self.get_org_options(), state="readonly")
-        self.org_combo.grid(row=0, column=1, padx=5, pady=5)
+        self.total_org_combo = ttk.Combobox(filter_frame, values=self.get_org_options(), state="readonly")
+        self.total_org_combo.grid(row=0, column=1, padx=5, pady=5)
 
-        ttk.Label(filter_frame, text="As of Date:").grid(row=0, column=2, padx=5, pady=5)
+        # As of date
+        ttk.Label(filter_frame, text="As of Date (YYYY-MM-DD):").grid(row=0, column=2, padx=5, pady=5)
         self.date_entry = ttk.Entry(filter_frame)
         self.date_entry.grid(row=0, column=3, padx=5, pady=5)
-        ttk.Label(filter_frame, text="(YYYY-MM-DD)").grid(row=0, column=4, padx=5, pady=5)
 
-        ttk.Button(filter_frame, text="Generate Summary", 
-                  command=self._generate_summary).grid(row=0, column=5, padx=20, pady=5)
+        ttk.Button(filter_frame, text="View Summary", 
+                  command=self._view_total_summary).grid(row=0, column=4, padx=20, pady=5)
 
-        # Create summary frame
-        summary_frame = ttk.LabelFrame(self.win, text="Payment Summary", padding="10")
-        summary_frame.grid(row=1, column=0, padx=10, pady=5, sticky="ew")
+        # Results frame
+        self.total_results_frame = ttk.LabelFrame(self.total_fees_frame, text="Summary", padding="10")
+        self.total_results_frame.pack(fill='both', expand=True, padx=5, pady=5)
 
-        # Summary Labels
-        ttk.Label(summary_frame, text="Total Paid:").grid(row=0, column=0, padx=5, pady=5)
-        self.total_paid_label = ttk.Label(summary_frame, text="₱0.00")
-        self.total_paid_label.grid(row=0, column=1, padx=5, pady=5)
+    def _init_highest_debt_section(self):
+        # Filter frame
+        filter_frame = ttk.LabelFrame(self.highest_debt_frame, text="Filters", padding="10")
+        filter_frame.pack(fill='x', padx=5, pady=5)
 
-        ttk.Label(summary_frame, text="Total Unpaid:").grid(row=0, column=2, padx=5, pady=5)
-        self.total_unpaid_label = ttk.Label(summary_frame, text="₱0.00")
-        self.total_unpaid_label.grid(row=0, column=3, padx=5, pady=5)
+        # Organization selection
+        ttk.Label(filter_frame, text="Organization:").grid(row=0, column=0, padx=5, pady=5)
+        self.debt_org_combo = ttk.Combobox(filter_frame, values=self.get_org_options(), state="readonly")
+        self.debt_org_combo.grid(row=0, column=1, padx=5, pady=5)
 
-        # Create Treeview for highest debt
-        debt_frame = ttk.LabelFrame(self.win, text="Highest Debt Members", padding="10")
-        debt_frame.grid(row=2, column=0, padx=10, pady=5, sticky="nsew")
+        # Academic Year frame
+        ttk.Label(filter_frame, text="Academic Year:").grid(row=0, column=2, padx=5, pady=5)
+        ay_frame = ttk.Frame(filter_frame)
+        ay_frame.grid(row=0, column=3, padx=5, pady=5)
+        
+        self.year1 = ttk.Entry(ay_frame, width=4)
+        self.year1.grid(row=0, column=0)
+        ttk.Label(ay_frame, text="-").grid(row=0, column=1, padx=2)
+        self.year2 = ttk.Entry(ay_frame, width=4)
+        self.year2.grid(row=0, column=2)
 
-        cols = ("Student ID", "Name", "Total Debt", "Number of Unpaid Fees")
-        self.tree = ttk.Treeview(debt_frame, columns=cols, show="headings")
-        for col in cols:
-            self.tree.heading(col, text=col)
-            self.tree.column(col, width=150, anchor=tk.CENTER)
-        self.tree.grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
+        # Semester selection
+        ttk.Label(filter_frame, text="Semester:").grid(row=0, column=4, padx=5, pady=5)
+        self.sem_combo = ttk.Combobox(filter_frame, values=["1", "2"], state="readonly")
+        self.sem_combo.grid(row=0, column=5, padx=5, pady=5)
 
-        # Add scrollbar
-        scrollbar = ttk.Scrollbar(debt_frame, orient="vertical", command=self.tree.yview)
-        scrollbar.grid(row=0, column=1, sticky="ns")
-        self.tree.configure(yscrollcommand=scrollbar.set)
+        ttk.Button(filter_frame, text="View Top Debtors", 
+                  command=self._view_highest_debt).grid(row=0, column=6, padx=20, pady=5)
 
-        # Configure grid weights
-        self.win.grid_rowconfigure(2, weight=1)
-        self.win.grid_columnconfigure(0, weight=1)
+        # Create Treeview for results
+        self.debt_tree = ttk.Treeview(self.highest_debt_frame, columns=(
+            "Student ID", "Name", "Total Debt"), show="headings")
+        
+        for col in self.debt_tree["columns"]:
+            self.debt_tree.heading(col, text=col)
+            self.debt_tree.column(col, width=100)
 
-    def _generate_summary(self):
-        org_selection = self.org_combo.get()
+        self.debt_tree.pack(fill='both', expand=True, padx=5, pady=5)
+
+    def _view_total_summary(self):
+        org_selection = self.total_org_combo.get()
         as_of_date = self.date_entry.get().strip()
 
         if not org_selection or not as_of_date:
-            messagebox.showerror("Error", "Please fill in all filter criteria")
+            messagebox.showerror("Error", "Please fill in all fields")
+            return
+
+        try:
+            datetime.datetime.strptime(as_of_date, "%Y-%m-%d")
+        except ValueError:
+            messagebox.showerror("Error", "Invalid date format. Use YYYY-MM-DD")
             return
 
         try:
             org_id = int(org_selection.split(" - ")[0])
-
-            # Get total paid and unpaid amounts
-            self.cursor.execute("""
-                SELECT 
-                    SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END) as total_paid,
-                    SUM(CASE WHEN status = 'unpaid' THEN amount ELSE 0 END) as total_unpaid
-                FROM fee
-                WHERE org_id = ? AND transaction_date <= ?
-            """, (org_id, as_of_date))
             
-            paid, unpaid = self.cursor.fetchone()
-            self.total_paid_label.config(text=f"₱{paid or 0:,.2f}")
-            self.total_unpaid_label.config(text=f"₱{unpaid or 0:,.2f}")
+            # Clear previous results
+            for widget in self.total_results_frame.winfo_children():
+                widget.destroy()
+
+            # Get total paid fees
+            self.cursor.execute("""
+                SELECT COALESCE(SUM(amount), 0)
+                FROM fee
+                WHERE org_id = ? 
+                AND status = 'paid'
+                AND transaction_date <= ?
+            """, (org_id, as_of_date))
+            total_paid = self.cursor.fetchone()[0]
+
+            # Get total unpaid fees
+            self.cursor.execute("""
+                SELECT COALESCE(SUM(amount), 0)
+                FROM fee
+                WHERE org_id = ? 
+                AND status = 'unpaid'
+                AND transaction_date <= ?
+            """, (org_id, as_of_date))
+            total_unpaid = self.cursor.fetchone()[0]
+
+            # Display results
+            ttk.Label(self.total_results_frame, 
+                     text=f"Total Paid Fees: ₱{total_paid:,.2f}").pack(pady=5)
+            ttk.Label(self.total_results_frame, 
+                     text=f"Total Unpaid Fees: ₱{total_unpaid:,.2f}").pack(pady=5)
+            ttk.Label(self.total_results_frame, 
+                     text=f"Total Fees: ₱{(total_paid + total_unpaid):,.2f}").pack(pady=5)
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to fetch summary: {e}")
+
+    def _view_highest_debt(self):
+        org_selection = self.debt_org_combo.get()
+        year1_val = self.year1.get().strip()
+        year2_val = self.year2.get().strip()
+        sem = self.sem_combo.get()
+
+        if not org_selection or not sem:
+            messagebox.showerror("Error", "Please fill in all fields")
+            return
+
+        # Validate academic year
+        try:
+            if not year1_val or not year2_val:
+                raise ValueError("Please fill in both academic years")
+            if not (year1_val.isdigit() and year2_val.isdigit()):
+                raise ValueError("Years must be numbers")
+            if int(year2_val) != int(year1_val) + 1:
+                raise ValueError("Second year must be one year after first year")
+        except ValueError as e:
+            messagebox.showerror("Error", str(e))
+            return
+
+        academic_year = f"{year1_val}-{year2_val}"
+
+        try:
+            org_id = int(org_selection.split(" - ")[0])
 
             # Clear previous results
-            for item in self.tree.get_children():
-                self.tree.delete(item)
+            for item in self.debt_tree.get_children():
+                self.debt_tree.delete(item)
 
             # Get members with highest debt
             self.cursor.execute("""
                 SELECT 
                     m.student_id,
                     CONCAT(m.fname, ' ', COALESCE(m.minit, ''), ' ', m.lname) as full_name,
-                    SUM(f.amount) as total_debt,
-                    COUNT(*) as unpaid_count
+                    SUM(f.amount) as total_debt
                 FROM member m
                 JOIN fee f ON m.student_id = f.student_id
                 WHERE f.org_id = ?
-                    AND f.status = 'unpaid'
-                    AND f.transaction_date <= ?
+                AND f.ay = ?
+                AND f.sem = ?
+                AND f.status = 'unpaid'
                 GROUP BY m.student_id, full_name
                 ORDER BY total_debt DESC
-                LIMIT 10
-            """, (org_id, as_of_date))
+            """, (org_id, academic_year, sem))
 
             results = self.cursor.fetchall()
             if not results:
@@ -124,15 +204,8 @@ class PaymentSummaryWindow:
                 return
 
             for row in results:
-                student_id, name, total_debt, unpaid_count = row
-                self.tree.insert("", "end", values=(
-                    student_id, 
-                    name, 
-                    f"₱{total_debt:,.2f}", 
-                    unpaid_count
-                ))
+                self.debt_tree.insert("", "end", values=(
+                    row[0], row[1], f"₱{row[2]:,.2f}"))
 
-        except ValueError:
-            messagebox.showerror("Error", "Invalid date format. Use YYYY-MM-DD")
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to generate summary: {e}")
+            messagebox.showerror("Error", f"Failed to fetch data: {e}")
