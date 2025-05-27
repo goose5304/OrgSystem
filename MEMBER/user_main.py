@@ -11,7 +11,7 @@ class memberPOV:
         self.root = root
         self.username = username
         self.root.title("Student Organization Management System")
-        self.root.geometry("1000x600")
+        self.root.geometry("800x500")
 
         try:
             self.conn = mariadb.connect(
@@ -42,4 +42,4 @@ class memberPOV:
 
         # Tabs
         create_profile_tab(self.member_notebook, self.student_id, self.fname, self.minit, self.lname, self.suffix, self.gender, self.degprog)
-        create_fees_tab(self.member_notebook)
+        create_fees_tab(self.member_notebook, student_id=self.username)
