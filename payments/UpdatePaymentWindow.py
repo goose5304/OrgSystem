@@ -1,7 +1,22 @@
+import tkinter as tk
 from tkinter import ttk, messagebox
-from ..base_payment_window import BasePaymentWindow
+import datetime
 
-class UpdatePaymentWindow(BasePaymentWindow):
+class UpdatePaymentWindow:
+    def __init__(self, parent, conn, cursor, refresh_callback=None):
+        self.win = tk.Toplevel(parent)
+        self.conn = conn
+        self.cursor = cursor
+        self.refresh_callback = refresh_callback
+        self._init_ui()
+
+    def get_org_options(self):
+        try:
+            self.cursor.execute("SELECT org_id, name FROM org")
+            return [f"{org_id} - {name}" for org_id, name in self.cursor.fetchall()]
+        except Exception:
+            return []
+
     def _init_ui(self):
         self.win.title("Update Payment Record")
         self.win.geometry("500x600")

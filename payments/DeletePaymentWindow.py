@@ -1,7 +1,14 @@
+import tkinter as tk
 from tkinter import ttk, messagebox
-from ..base_payment_window import BasePaymentWindow
 
-class DeletePaymentWindow(BasePaymentWindow):
+class DeletePaymentWindow:
+    def __init__(self, parent, conn, cursor, refresh_callback=None):
+        self.win = tk.Toplevel(parent)
+        self.conn = conn
+        self.cursor = cursor
+        self.refresh_callback = refresh_callback
+        self._init_ui()
+
     def _init_ui(self):
         self.win.title("Delete Payment Record")
         self.win.geometry("400x200")
@@ -20,7 +27,7 @@ class DeletePaymentWindow(BasePaymentWindow):
             return
 
         try:
-            self.cursor.execute("SELECT bill_num FROM fee WHERE bill_num = ?", (bill_num,))
+            self.cursor.execute("SELECT bill_num FROM fee WHERE bill_num = %s", (bill_num,))
             if not self.cursor.fetchone():
                 messagebox.showerror("Error", "Payment record not found")
                 return
@@ -29,7 +36,7 @@ class DeletePaymentWindow(BasePaymentWindow):
                 "Are you sure you want to delete this payment record?"):
                 return
 
-            self.cursor.execute("DELETE FROM fee WHERE bill_num = ?", (bill_num,))
+            self.cursor.execute("DELETE FROM fee WHERE bill_num = %s", (bill_num,))
             self.conn.commit()
             messagebox.showinfo("Success", "Payment record deleted successfully")
             self.win.destroy()

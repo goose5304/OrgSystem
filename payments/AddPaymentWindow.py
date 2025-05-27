@@ -1,34 +1,50 @@
+import tkinter as tk
 from tkinter import ttk, messagebox
 import datetime
-from ..base_payment_window import BasePaymentWindow
 
-class AddPaymentWindow(BasePaymentWindow):
+class AddPaymentWindow:
+    def __init__(self, parent, conn, cursor, refresh_callback=None):
+        self.win = tk.Toplevel(parent)
+        self.conn = conn
+        self.cursor = cursor
+        self.refresh_callback = refresh_callback
+        self._init_ui()
+
+    def get_org_options(self):
+        try:
+            self.cursor.execute("SELECT org_id, name FROM org")
+            return [f"{org_id} - {name}" for org_id, name in self.cursor.fetchall()]
+        except Exception:
+            return []
+
     def _init_ui(self):
         self.win.title("Add Payment")
         self.win.geometry("400x500")
-
+        
+        # Add form fields
         self.labels = [
             "Student ID", "Organization", "Semester", "Transaction Date (YYYY-MM-DD)",
             "Due Date (YYYY-MM-DD)", "Date of Payment (optional)",
             "Status", "Amount", "Purpose"
         ]
         self.entries = {}
-
+        
+        # Create form fields
         for i, label in enumerate(self.labels):
-            ttk.Label(self.win, text=label).grid(row=i, column=0, padx=5, pady=5, sticky="e")
+            ttk.Label(self.win, text=label).grid(row=i, column=0, padx=5, pady=5, sticky=tk.E)
             if label == "Organization":
-                entry = ttk.Combobox(self.win, values=self.get_org_options(), state="readonly")
+                ent = ttk.Combobox(self.win, values=self.get_org_options(), state="readonly")
             elif label == "Status":
-                entry = ttk.Combobox(self.win, values=["paid", "unpaid", "late"], state="readonly")
+                ent = ttk.Combobox(self.win, values=["paid", "unpaid", "late"], state="readonly")
             elif label == "Semester":
-                entry = ttk.Combobox(self.win, values=["1", "2"], state="readonly")
+                ent = ttk.Combobox(self.win, values=["1", "2"], state="readonly")
             else:
-                entry = ttk.Entry(self.win)
-            entry.grid(row=i, column=1, padx=5, pady=5, sticky="w")
-            self.entries[label] = entry
+                ent = ttk.Entry(self.win)
+            ent.grid(row=i, column=1, padx=5, pady=5, sticky=tk.W)
+            self.entries[label] = ent
 
-        ttk.Button(self.win, text="Save", 
-                  command=self._save).grid(row=len(self.labels), column=0, columnspan=2, pady=15)
+        ttk.Button(self.win, text="Save", command=self._save).grid(
+            row=len(self.labels), column=0, columnspan=2, pady=15)
 
     def _validate_student(self):
         try:
