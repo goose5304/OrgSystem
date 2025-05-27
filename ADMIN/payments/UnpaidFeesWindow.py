@@ -32,9 +32,21 @@ class UnpaidFeesWindow:
         self.org_combo = ttk.Combobox(filter_frame, values=self.get_org_options(), state="readonly")
         self.org_combo.grid(row=0, column=1, padx=5, pady=5)
 
+        # Academic Year frame
         ttk.Label(filter_frame, text="Academic Year:").grid(row=0, column=2, padx=5, pady=5)
-        self.ay_entry = ttk.Entry(filter_frame)
-        self.ay_entry.grid(row=0, column=3, padx=5, pady=5)
+        ay_frame = ttk.Frame(filter_frame)
+        ay_frame.grid(row=0, column=3, padx=5, pady=5)
+        
+        # First year entry
+        self.year1 = ttk.Entry(ay_frame, width=4)
+        self.year1.grid(row=0, column=0)
+        
+        # Dash label
+        ttk.Label(ay_frame, text="-").grid(row=0, column=1, padx=2)
+        
+        # Second year entry
+        self.year2 = ttk.Entry(ay_frame, width=4)
+        self.year2.grid(row=0, column=2)
 
         ttk.Label(filter_frame, text="Semester:").grid(row=0, column=4, padx=5, pady=5)
         self.sem_combo = ttk.Combobox(filter_frame, values=["1", "2"], state="readonly")
@@ -64,12 +76,28 @@ class UnpaidFeesWindow:
             self.tree.delete(item)
 
         org_selection = self.org_combo.get()
-        ay = self.ay_entry.get().strip()
+        year1_val = self.year1.get().strip()
+        year2_val = self.year2.get().strip()
         sem = self.sem_combo.get()
 
-        if not all([org_selection, ay, sem]):
+        # Validate inputs
+        if not org_selection or not sem:
             messagebox.showerror("Error", "Please fill in all filter criteria")
             return
+
+        # Validate academic year
+        try:
+            if not year1_val or not year2_val:
+                raise ValueError("Please fill in both academic years")
+            if not (year1_val.isdigit() and year2_val.isdigit()):
+                raise ValueError("Years must be numbers")
+            if int(year2_val) != int(year1_val) + 1:
+                raise ValueError("Second year must be one year after first year")
+        except ValueError as e:
+            messagebox.showerror("Error", str(e))
+            return
+
+        academic_year = f"{year1_val}-{year2_val}"
 
         try:
             org_id = int(org_selection.split(" - ")[0])
@@ -88,11 +116,11 @@ class UnpaidFeesWindow:
                     AND o.org_id = f.org_id 
                     AND f.status = 'unpaid'
                 WHERE o.org_id = ?
-                    AND YEAR(f.due_date) = ?
+                    AND f.ay = ?
                     AND f.sem = ?
             """
             
-            self.cursor.execute(query, (org_id, ay, sem))
+            self.cursor.execute(query, (org_id, academic_year, sem))
             results = self.cursor.fetchall()
 
             if not results:

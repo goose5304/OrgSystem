@@ -18,19 +18,25 @@ class PaymentsTab:
     def _init_ui(self):
         self.frame = ttk.Frame(self.parent)
         self.frame.grid(row=0, column=0, sticky="nsew")
+        self.parent.rowconfigure(0, weight=1)
+        self.parent.columnconfigure(0, weight=1)
 
+        # Configure fees frame
+        self.fees_frame = ttk.Frame(self.frame, padding="10")
+        self.fees_frame.grid(row=0, column=0, sticky="nsew")
         self.frame.rowconfigure(0, weight=1)
         self.frame.columnconfigure(0, weight=1)
 
-        self.fees_frame = ttk.Frame(self.frame, padding="10")
-        self.fees_frame.grid(row=0, column=0, sticky="nsew")
-
-        # Create left and right button frames
+        # Button frames
         left_button_frame = ttk.Frame(self.fees_frame)
         left_button_frame.grid(row=0, column=0, sticky="w")
 
         right_button_frame = ttk.Frame(self.fees_frame)
         right_button_frame.grid(row=0, column=1, sticky="e")
+        
+        # Configure fees frame grid weights
+        self.fees_frame.columnconfigure(1, weight=1)
+        self.fees_frame.rowconfigure(1, weight=1)
 
         # Add CRUD buttons (left side)
         ttk.Button(left_button_frame, text="Add Payment", 
@@ -52,24 +58,49 @@ class PaymentsTab:
         self._init_treeview()
 
     def _init_treeview(self):
-        cols = ("Bill No", "Student ID", "Org Name", "Semester", "Transaction Date", 
-                "Due Date", "Payment Date", "Status", "Amount", "Purpose")
-        self.fee_tree = ttk.Treeview(self.fees_frame, columns=cols, show="headings")
+        # Create frame for treeview and scrollbars
+        tree_frame = ttk.Frame(self.fees_frame)
+        tree_frame.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=10)
         
+        # Configure scrollbars
+        y_scroll = ttk.Scrollbar(tree_frame, orient="vertical")
+        x_scroll = ttk.Scrollbar(tree_frame, orient="horizontal")
+        
+        # Initialize treeview with scrollbars
+        cols = ("Bill No", "Student ID", "Org Name", "Academic Year", "Semester", 
+                "Transaction Date", "Due Date", "Payment Date", "Status", "Amount", "Purpose")
+        self.fee_tree = ttk.Treeview(tree_frame, columns=cols, show="headings",
+                                    yscrollcommand=y_scroll.set,
+                                    xscrollcommand=x_scroll.set)
+        
+        # Configure scrollbars
+        y_scroll.config(command=self.fee_tree.yview)
+        x_scroll.config(command=self.fee_tree.xview)
+        
+        # Grid scrollbars
+        y_scroll.grid(row=0, column=1, sticky="ns")
+        x_scroll.grid(row=1, column=0, sticky="ew")
+        
+        # Grid treeview
+        self.fee_tree.grid(row=0, column=0, sticky="nsew")
+        
+        # Configure tree frame grid weights
+        tree_frame.rowconfigure(0, weight=1)
+        tree_frame.columnconfigure(0, weight=1)
+        
+        # Configure column headings and widths
         for col in cols:
             self.fee_tree.heading(col, text=col)
-            self.fee_tree.column(col, width=100, anchor=tk.CENTER)
-        
-        self.fee_tree.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=10)
-        self.fees_frame.rowconfigure(1, weight=1)
-        self.fees_frame.columnconfigure(1, weight=1)
+            # Set minimum column width
+            self.fee_tree.column(col, minwidth=100, width=100, anchor=tk.CENTER)
 
     def refresh_data(self):
         for row in self.fee_tree.get_children():
             self.fee_tree.delete(row)
         try:
+            # Update SQL query to include ay field
             self.cursor.execute("""
-                SELECT f.bill_num, f.student_id, o.name, f.sem, f.transaction_date, 
+                SELECT f.bill_num, f.student_id, o.name, f.ay, f.sem, f.transaction_date, 
                        f.due_date, f.date_of_payment, f.status, f.amount, f.purpose
                 FROM fee f
                 JOIN org o ON f.org_id = o.org_id

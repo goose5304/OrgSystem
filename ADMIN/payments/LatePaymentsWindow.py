@@ -32,9 +32,21 @@ class LatePaymentsWindow:
         self.org_combo = ttk.Combobox(filter_frame, values=self.get_org_options(), state="readonly")
         self.org_combo.grid(row=0, column=1, padx=5, pady=5)
 
+        # Academic Year frame
         ttk.Label(filter_frame, text="Academic Year:").grid(row=0, column=2, padx=5, pady=5)
-        self.ay_entry = ttk.Entry(filter_frame)
-        self.ay_entry.grid(row=0, column=3, padx=5, pady=5)
+        ay_frame = ttk.Frame(filter_frame)
+        ay_frame.grid(row=0, column=3, padx=5, pady=5)
+        
+        # First year entry
+        self.year1 = ttk.Entry(ay_frame, width=4)
+        self.year1.grid(row=0, column=0)
+        
+        # Dash label
+        ttk.Label(ay_frame, text="-").grid(row=0, column=1, padx=2)
+        
+        # Second year entry
+        self.year2 = ttk.Entry(ay_frame, width=4)
+        self.year2.grid(row=0, column=2)
 
         ttk.Label(filter_frame, text="Semester:").grid(row=0, column=4, padx=5, pady=5)
         self.sem_combo = ttk.Combobox(filter_frame, values=["1", "2"], state="readonly")
@@ -64,15 +76,17 @@ class LatePaymentsWindow:
             self.tree.delete(item)
 
         org_selection = self.org_combo.get()
-        ay = self.ay_entry.get().strip()
+        year1 = self.year1.get().strip()
+        year2 = self.year2.get().strip()
         sem = self.sem_combo.get()
 
-        if not all([org_selection, ay, sem]):
+        if not all([org_selection, year1, year2, sem]):
             messagebox.showerror("Error", "Please fill in all filter criteria")
             return
 
         try:
             org_id = int(org_selection.split(" - ")[0])
+            ay = f"{year1}-{year2}"
             
             query = """
                 SELECT 
@@ -91,11 +105,11 @@ class LatePaymentsWindow:
                     AND f.status = 'paid'
                     AND f.date_of_payment > f.due_date
                 WHERE o.org_id = ?
-                    AND YEAR(f.due_date) = ?
+                    AND DATE_FORMAT(f.due_date, '%Y') = ?
                     AND f.sem = ?
             """
             
-            self.cursor.execute(query, (org_id, ay, sem))
+            self.cursor.execute(query, (org_id, year1, sem))
             results = self.cursor.fetchall()
 
             if not results:
