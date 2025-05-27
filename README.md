@@ -86,6 +86,9 @@ This is a student organization management system built with Python (Tkinter GUI)
 7. **(Optional) Generate Dummy User Credentials**
    python auth.py
 
+8. **Log in as Admin on your first run!**
+   - **Username:** `admin`
+   - **Password:** `admin127`
 ---
 
 ## Notes

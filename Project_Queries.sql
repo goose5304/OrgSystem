@@ -10,10 +10,6 @@ CREATE OR REPLACE USER 'm1' IDENTIFIED BY 'daphne';
 CREATE VIEW m1_fees AS SELECT * FROM member WHERE student_id = 0;		-- initialize as empty view
 GRANT SELECT ON 127proj.m1_fees TO 'm1';
 
--- Create user m1 and grant view access
-CREATE OR REPLACE USER 'm1'@'localhost' IDENTIFIED BY 'daphne';
-CREATE VIEW m1_fees AS SELECT * FROM member WHERE student_id = 0;
-GRANT SELECT ON 127proj.m1_fees TO 'm1'@'localhost';
 
 -- Create user m2 and grant view access
 CREATE OR REPLACE USER 'm2'@'localhost' IDENTIFIED BY 'uno';

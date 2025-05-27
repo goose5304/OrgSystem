@@ -10,7 +10,6 @@ import mariadb
 def generate_credentials_file(): 
     # reset 
     if os.path.exists("user.txt"):
-        print("Deleting existing user.txt file...")
         os.remove("user.txt")
     
     # connect to db to fetch data
@@ -30,27 +29,22 @@ def generate_credentials_file():
         students = cursor.fetchall() 
         print(f"Found {len(students)} students in database")
 
-        # Initialize credentials dictionary
+        # Initialize empty credentials
         credentials = {}
         
         if not students:
-            print("No students found in member table. Creating test credentials...")
-            # Add some test credentials if needed
-            credentials = {
-                "202011111": "Dylan",
-                "2020-00002": "Student"
-            }
+            print("No students found in member table. Only admin login is available.")
         else:
             # Create dictionary of credentials from database
             credentials = {str(student_id): fname for student_id, fname in students} 
+            print(f"Added {len(credentials)} member credentials")
 
         # Write credentials to file
         with open("user.txt", "w", encoding='utf-8') as file: 
             json.dump(credentials, file, indent=4, ensure_ascii=False)
         
         conn.close() 
-        print("Credentials file generated successfully!")
-        print(f"Available login credentials: {list(credentials.keys())}")
+        print("-- Credentials file generated successfully! --")
 
     except mariadb.Error as e: 
         print(f"Database Error: {e}")
@@ -71,7 +65,7 @@ def load_credentials():
             
         # Parse JSON
         credentials = json.loads(content)
-        print(f"Successfully loaded {len(credentials)} credentials")
+        print(f"Successfully loaded {len(credentials)} member credentials")
         return credentials 
         
     except Exception as e: 
@@ -87,57 +81,35 @@ def authenticate():
         messagebox.showerror("Login Failed", "Please enter both ID and password")
         return
         
-    # Load credentials from file 
-    credentials = load_credentials() 
-    
-    # If no credentials or login fails, automatically reset and try again
-    if not credentials:
-        print("No credentials found, automatically resetting...")
-        reset_credentials()
-        credentials = load_credentials()
-        
-        if not credentials:
-            messagebox.showerror("Login Failed", "Could not generate credentials. Please check database connection.")
-            return
-    
-    # for debugging !!
-    print(f"Login attempt - ID: {entered_username}")
-    print(f"Available student numbers (ID): {list(credentials.keys())}")
-    
-    # check credentials
-    if entered_username in credentials and credentials[entered_username] == entered_password: 
-        messagebox.showinfo("Login Success", f"Welcome, {entered_password}!") 
-        root.destroy() 
-
-        # subject to change, will be member's POV
-        app_root = tk.Tk() 
-        app = memberPOV(app_root, username = entered_username) 
-        app_root.mainloop() 
-
-    elif entered_username == "admin" and entered_password == "admin127":
+    # Check admin login first
+    if entered_username == "admin" and entered_password == "admin127":
         print("ADMIN is logged in")
-
-        messagebox.showinfo("Login Success", f"Welcome back, Admin!") 
+        messagebox.showinfo("Login Success", "Welcome back, Admin!") 
         root.destroy() 
-
         app_root = tk.Tk() 
         app = StudentOrgApp(app_root) 
-        app_root.mainloop() 
-    else: 
-        print("Login failed, attempting credential reset...")
-        reset_credentials()
-        credentials = load_credentials()
+        app_root.mainloop()
+        return
         
-        if credentials and entered_username in credentials and credentials[entered_username] == entered_password:
-            messagebox.showinfo("Login Success", f"Welcome, {entered_password}!") 
-            root.destroy() 
-            
-            app_root = tk.Tk() 
-            app = memberPOV(app_root, username = entered_password) 
-            app_root.mainloop()
-        else:
-            print(f"Login still failed after reset. Available usernames: {list(credentials.keys()) if credentials else 'None'}")
-            messagebox.showerror("Login Failed", "Invalid ID or password") 
+    # Load member credentials from file 
+    credentials = load_credentials() 
+    
+    # If no credentials, only admin can log in
+    if not credentials:
+        print("No member credentials found. Only admin login is available.")
+        messagebox.showerror("Login Failed", "No member credentials found. Please log in as admin to add members.")
+        return
+    
+    # Check member credentials
+    if entered_username in credentials and credentials[entered_username] == entered_password:
+        messagebox.showinfo("Login Success", f"Welcome, {entered_password}!") 
+        root.destroy() 
+        app_root = tk.Tk() 
+        app = memberPOV(app_root, username=entered_username) 
+        app_root.mainloop()
+    else:
+        print(f"Login failed. Available member IDs: {list(credentials.keys())}")
+        messagebox.showerror("Login Failed", "Invalid ID or password")
 
 def reset_credentials():
     try:
