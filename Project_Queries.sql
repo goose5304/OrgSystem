@@ -93,12 +93,12 @@ END//
 DELIMITER ;
 
 -- Insert Fees (corrected dates)
-INSERT INTO `fee`(`transaction_date`, `sem`, `status`,`due_date`,`amount`,`purpose`,`org_id`,`student_id`) VALUES ('2025-01-01', '2', 'paid', ADDDATE(transaction_date, 14), 50.00, 'Form 5', 2, 202366244);
-INSERT INTO `fee`(`transaction_date`, `sem`, `status`,`due_date`,`amount`,`purpose`,`org_id`,`student_id`) VALUES ('2023-09-04', '1', 'unpaid', ADDDATE(transaction_date, 14), 50.00, 'Form 5', 2, 202366244);
-INSERT INTO `fee`(`transaction_date`, `sem`, `status`,`due_date`,`amount`,`purpose`,`org_id`,`student_id`) VALUES ('2023-03-013', '2', 'unpaid', ADDDATE(transaction_date, 14), 50.00, 'Form 5', 1, 202312345);
-INSERT INTO `fee`(`transaction_date`, `sem`, `status`,`due_date`,`amount`,`purpose`,`org_id`,`student_id`) VALUES ('2023-03-013', '2', 'unpaid', ADDDATE(transaction_date, 14), 50.00, 'Form 5', 1, 202367890);
-INSERT INTO `fee`(`transaction_date`, `sem`, `status`,`due_date`,`amount`,`purpose`,`org_id`,`student_id`) VALUES ('2023-03-013', '2', 'unpaid', ADDDATE(transaction_date, 14), 1500.00, 'Laboratory', 1, 202367890);
-INSERT INTO `fee`(`transaction_date`, `sem`, `status`,`due_date`,`amount`,`purpose`,`org_id`,`student_id`) VALUES ('2025-04-27', '2', 'unpaid', ADDDATE(transaction_date, 14), 100.00, 'Library', 2, 202366244);
+-- INSERT INTO `fee`(`transaction_date`, `sem`, `status`,`due_date`,`amount`,`purpose`,`org_id`,`student_id`) VALUES ('2025-01-01', '2', 'paid', ADDDATE(transaction_date, 14), 50.00, 'Form 5', 2, 202366244);
+-- INSERT INTO `fee`(`transaction_date`, `sem`, `status`,`due_date`,`amount`,`purpose`,`org_id`,`student_id`) VALUES ('2023-09-04', '1', 'unpaid', ADDDATE(transaction_date, 14), 50.00, 'Form 5', 2, 202366244);
+-- INSERT INTO `fee`(`transaction_date`, `sem`, `status`,`due_date`,`amount`,`purpose`,`org_id`,`student_id`) VALUES ('2023-03-013', '2', 'unpaid', ADDDATE(transaction_date, 14), 50.00, 'Form 5', 1, 202312345);
+-- INSERT INTO `fee`(`transaction_date`, `sem`, `status`,`due_date`,`amount`,`purpose`,`org_id`,`student_id`) VALUES ('2023-03-013', '2', 'unpaid', ADDDATE(transaction_date, 14), 50.00, 'Form 5', 1, 202367890);
+-- INSERT INTO `fee`(`transaction_date`, `sem`, `status`,`due_date`,`amount`,`purpose`,`org_id`,`student_id`) VALUES ('2023-03-013', '2', 'unpaid', ADDDATE(transaction_date, 14), 1500.00, 'Laboratory', 1, 202367890);
+-- INSERT INTO `fee`(`transaction_date`, `sem`, `status`,`due_date`,`amount`,`purpose`,`org_id`,`student_id`) VALUES ('2025-04-27', '2', 'unpaid', ADDDATE(transaction_date, 14), 100.00, 'Library', 2, 202366244);
 
 
 

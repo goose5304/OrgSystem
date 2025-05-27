@@ -1,54 +1,19 @@
-import sys
 import tkinter as tk
 from tkinter import ttk, messagebox
-import mariadb
 import datetime
 
-class StudentOrgApp:
-    def __init__(self, root):
-        self.root = root
-        self.root.title("Student Organization Management System")
-        self.root.geometry("1000x600")
+class MembersTab:
+    def __init__(self, parent, conn, cursor):
+        self.parent = parent
+        self.conn = conn
+        self.cursor = cursor
+        self._init_ui()
 
-        self.root.rowconfigure(0, weight=1)
-        self.root.columnconfigure(0, weight=1)
-
-        try:
-            self.conn = mariadb.connect(
-                user="admin",
-                password="admin",
-                host="127.0.0.1",
-                database="127proj"
-            )
-            self.cursor = self.conn.cursor()
-        except mariadb.Error as e:
-            messagebox.showerror("Database Error", f"Error connecting to MariaDB: {e}")
-            sys.exit(1)
-
-        self.member_notebook = ttk.Notebook(self.root)
-        self.member_notebook.grid(row=0, column=0, sticky="nsew")
-
-        self.members_tab = ttk.Frame(self.member_notebook)
-        self.member_notebook.add(self.members_tab, text="Members")
-
-        self.payments_tab = ttk.Frame(self.member_notebook)
-        self.member_notebook.add(self.payments_tab, text="Fees and Payments")
-
-        # Remove these lines as we're using a single notebook
-        # self.payments_notebook = ttk.Notebook(self.root)
-        # self.payments_notebook.grid(row=0, column=0, sticky="nsew")
-        # self.payments_tab = ttk.Frame(self.payments_notebook)
-        # self.payments_notebook.add(self.members_tab, text="Fees and Payments")
-
-        self._init_members_tab()
-        self._init_payments_tab()
-
-
-    def _init_members_tab(self):
-        frame = ttk.Frame(self.members_tab, padding="10")
+    def _init_ui(self):
+        frame = ttk.Frame(self.parent, padding="10")
         frame.grid(row=0, column=0, sticky="nsew")
-        self.members_tab.rowconfigure(0, weight=1)
-        self.members_tab.columnconfigure(0, weight=1)
+        self.parent.rowconfigure(0, weight=1)
+        self.parent.columnconfigure(0, weight=1)
 
         ttk.Button(frame, text="Add New Member", command=self.show_add_member).grid(row=0, column=0, padx=5, pady=5, sticky="w")
         ttk.Button(frame, text="Add Existing Member", command=self.show_add_existing_member).grid(row=0, column=1, padx=5, pady=5, sticky="w")
@@ -79,11 +44,10 @@ class StudentOrgApp:
             self.cursor.execute("SELECT * FROM member")
             for row in self.cursor:
                 self.tree.insert("", "end", values=row)
-        except mariadb.Error as e:
+        except Exception as e:
             messagebox.showerror("Error", f"Error fetching data: {e}")
-
     def show_add_member(self):
-        win = tk.Toplevel(self.root)
+        win = tk.Toplevel(self.parent.winfo_toplevel())
         win.title("Add New Member")
         win.geometry("500x850")
 
@@ -316,7 +280,7 @@ class StudentOrgApp:
         ttk.Button(win, text="Save", command=save).grid(row=row+4, column=0, columnspan=2, pady=15)
 
     def show_add_existing_member(self):
-        win = tk.Toplevel(self.root)
+        win = tk.Toplevel(self.parent.winfo_toplevel())
         win.title("Add Existing Member")
         win.geometry("500x700")
 
@@ -631,7 +595,7 @@ class StudentOrgApp:
         save_btn.grid(row=row + 1, column=0, columnspan=2, pady=10)
 
     def show_search_member(self):
-        win = tk.Toplevel(self.root)
+        win = tk.Toplevel(self.parent.winfo_toplevel())
         win.title("Search Student Member")
         win.geometry("600x600")
 
@@ -697,7 +661,7 @@ class StudentOrgApp:
         ttk.Button(win, text="Search", command=search).grid(row=1, column=0, columnspan=2, pady=10)
 
     def show_edit_member(self):
-        win = tk.Toplevel(self.root)
+        win = tk.Toplevel(self.parent.winfo_toplevel())
         win.title("Edit Member")
         win.geometry("500x750")
 
@@ -838,7 +802,7 @@ class StudentOrgApp:
         ttk.Button(win, text="Load Member", command=load_member).grid(row=1, column=0, columnspan=2, pady=5)
 
     def show_delete_member(self):
-        win = tk.Toplevel(self.root)
+        win = tk.Toplevel(self.parent.winfo_toplevel())
         win.title("Delete Member")
         win.geometry("400x300")
 
@@ -895,151 +859,4 @@ class StudentOrgApp:
 
         ttk.Button(win, text="Load Member", command=load_orgs).grid(row=1, column=0, columnspan=2, pady=5)
 
-
-    def _init_payments_tab(self):
-        self.payments_tab.rowconfigure(0, weight=1)
-        self.payments_tab.columnconfigure(0, weight=1)
-
-        self.fees_frame = ttk.Frame(self.payments_tab, padding="10")
-        self.fees_frame.grid(row=0, column=0, sticky="nsew")
-
-        # Add Fee Button
-        ttk.Button(self.fees_frame, text="Add Payment", command=self.show_add_fee).grid(row=0, column=0, padx=5, pady=5, sticky="w")
-
-        # Treeview for Fees
-        cols = ("Bill No", "Student ID", "Org Name", "Semester", "Transaction Date", "Due Date",
-                "Payment Date", "Status", "Amount", "Purpose")
-        self.fee_tree = ttk.Treeview(self.fees_frame, columns=cols, show="headings")
-        for col in cols:
-            self.fee_tree.heading(col, text=col)
-            self.fee_tree.column(col, width=100, anchor=tk.CENTER)
-        self.fee_tree.grid(row=1, column=0, columnspan=4, sticky="nsew", pady=10)
-
-        # Configure layout weights
-        self.fees_frame.rowconfigure(1, weight=1)
-        for i in range(4):
-            self.fees_frame.columnconfigure(i, weight=1)
-
-        self.refresh_fee_data()
-
-    def refresh_fee_data(self):
-        for row in self.fee_tree.get_children():
-            self.fee_tree.delete(row)
-        try:
-            self.cursor.execute("""
-                SELECT f.bill_num, f.student_id, o.name, f.sem, f.transaction_date, f.due_date,
-                    f.date_of_payment, f.status, f.amount, f.purpose
-                FROM fee f
-                JOIN org o ON f.org_id = o.org_id
-            """)
-            for row in self.cursor.fetchall():
-                self.fee_tree.insert("", "end", values=row)
-        except mariadb.Error as e:
-            messagebox.showerror("Database Error", f"Error loading fees: {e}")
-
-    def show_add_fee(self):
-        win = tk.Toplevel(self.root)
-        win.title("Add Payment")
-        win.geometry("400x500")
-
-        # Get org options
-        def get_org_options():
-            try:
-                self.cursor.execute("SELECT org_id, name FROM org")
-                return [f"{org_id} - {name}" for org_id, name in self.cursor.fetchall()]
-            except mariadb.Error:
-                return []
-
-        labels = [
-            "Student ID", "Organization", "Semester", "Transaction Date (YYYY-MM-DD)",
-            "Due Date (YYYY-MM-DD)", "Date of Payment (optional)",
-            "Status", "Amount", "Purpose"
-        ]
-        entries = {}
-
-        # Create form fields
-        for i, label in enumerate(labels):
-            ttk.Label(win, text=label).grid(row=i, column=0, padx=5, pady=5, sticky=tk.E)
-            if label == "Organization":
-                ent = ttk.Combobox(win, values=get_org_options(), state="readonly")
-            elif label == "Status":
-                ent = ttk.Combobox(win, values=["paid", "unpaid"], state="readonly")
-            elif label == "Semester":
-                ent = ttk.Combobox(win, values=["1", "2"], state="readonly") 
-            else:
-                ent = ttk.Entry(win)
-            ent.grid(row=i, column=1, padx=5, pady=5, sticky=tk.W)
-            entries[label] = ent
-
-        def validate_student():
-            try:
-                student_id = int(entries["Student ID"].get().strip())
-                self.cursor.execute("SELECT student_id FROM member WHERE student_id = ?", (student_id,))
-                if not self.cursor.fetchone():
-                    messagebox.showerror("Error", "Student ID does not exist")
-                    return False
-                return True
-            except ValueError:
-                messagebox.showerror("Error", "Invalid Student ID format")
-                return False
-
-        def save():
-            if not validate_student():
-                return
-
-            try:
-                student_id = int(entries["Student ID"].get().strip())
-                org_selection = entries["Organization"].get().strip()
-                if not org_selection:
-                    messagebox.showerror("Error", "Please select an organization")
-                    return
-                
-                org_id = int(org_selection.split(" - ")[0])
-                sem = int(entries["Semester"].get())
-                trans_date = entries["Transaction Date (YYYY-MM-DD)"].get().strip()
-                due_date = entries["Due Date (YYYY-MM-DD)"].get().strip()
-                date_of_payment = entries["Date of Payment (optional)"].get().strip() or None
-                status = entries["Status"].get().strip()
-                amount = float(entries["Amount"].get().strip())
-                purpose = entries["Purpose"].get().strip()
-
-                # Validate required fields
-                if not all([trans_date, due_date, status, amount, purpose]):
-                    messagebox.showerror("Error", "Please fill in all required fields")
-                    return
-
-                # Validate dates
-                try:
-                    datetime.datetime.strptime(trans_date, "%Y-%m-%d")
-                    datetime.datetime.strptime(due_date, "%Y-%m-%d")
-                    if date_of_payment:
-                        datetime.datetime.strptime(date_of_payment, "%Y-%m-%d")
-                except ValueError:
-                    messagebox.showerror("Error", "Invalid date format. Use YYYY-MM-DD")
-                    return
-
-                self.cursor.execute("""
-                    INSERT INTO fee (student_id, org_id, sem, transaction_date, due_date,
-                                    date_of_payment, status, amount, purpose)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (student_id, org_id, sem, trans_date, due_date,
-                    date_of_payment, status, amount, purpose))
-                self.conn.commit()
-                messagebox.showinfo("Success", "Payment added successfully")
-                win.destroy()
-                self.refresh_fee_data()
-            except mariadb.Error as e:
-                self.conn.rollback()
-                messagebox.showerror("Database Error", f"Error adding payment: {e}")
-            except ValueError as e:
-                messagebox.showerror("Error", "Invalid input. Please check all fields.")
-
-        ttk.Button(win, text="Save", command=save).grid(row=len(labels), column=0, columnspan=2, pady=15)
-
-
-def main():
-    root = tk.Tk()
-    app = StudentOrgApp(root)
-    root.mainloop()
-
-main()
+        
