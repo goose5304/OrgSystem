@@ -5,6 +5,7 @@ import mariadb
 import datetime
 from members.tab import MembersTab
 from payments.tab import PaymentsTab
+from reports.tab import ReportsTab
 
 class StudentOrgApp:
     def __init__(self, root):
@@ -33,8 +34,12 @@ class StudentOrgApp:
         self.member_notebook.add(self.members_tab, text="Members")
         self.payments_tab = ttk.Frame(self.member_notebook)
         self.member_notebook.add(self.payments_tab, text="Fees and Payments")
+        self.reports_tab = ttk.Frame(self.member_notebook)
+        self.member_notebook.add(self.reports_tab, text="Reports")
         self.members_logic = MembersTab(self.members_tab, self.conn, self.cursor)
         self.payments_logic = PaymentsTab(self.payments_tab, self.conn, self.cursor)
+        self.reports_logic = ReportsTab(self.reports_tab, self.conn, self.cursor)
+        
 
 def main():
     root = tk.Tk()
