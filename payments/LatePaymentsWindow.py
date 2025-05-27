@@ -1,43 +1,48 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
-import mariadb
-from ..base_payment_window import BasePaymentWindow
 
-class LatePaymentsWindow(BasePaymentWindow):
+class LatePaymentsWindow:
+    def __init__(self, parent, conn, cursor):
+        self.win = tk.Toplevel(parent)
+        self.conn = conn
+        self.cursor = cursor
+        self._init_ui()
+
+    def get_org_options(self):
+        try:
+            self.cursor.execute("""
+                SELECT DISTINCT o.org_id, o.name 
+                FROM org o 
+                ORDER BY o.name
+            """)
+            return [f"{org_id} - {name}" for org_id, name in self.cursor.fetchall()]
+        except Exception:
+            return []
+
     def _init_ui(self):
         self.win.title("View Late Payments")
         self.win.geometry("800x600")
 
         # Create filter frame
-        self.filter_frame = ttk.Frame(self.win, padding="10")
-        self.filter_frame.grid(row=0, column=0, sticky="ew")
+        filter_frame = ttk.Frame(self.win, padding="10")
+        filter_frame.grid(row=0, column=0, sticky="ew")
 
-        # Create filter controls
-        self._init_filters()
-        # Create results treeview
-        self._init_treeview()
-
-        # Configure grid weights
-        self.win.grid_rowconfigure(1, weight=1)
-        self.win.grid_columnconfigure(0, weight=1)
-
-    def _init_filters(self):
-        ttk.Label(self.filter_frame, text="Organization:").grid(row=0, column=0, padx=5, pady=5)
-        self.org_combo = ttk.Combobox(self.filter_frame, values=self.get_org_options(), state="readonly")
+        # Add filter controls
+        ttk.Label(filter_frame, text="Organization:").grid(row=0, column=0, padx=5, pady=5)
+        self.org_combo = ttk.Combobox(filter_frame, values=self.get_org_options(), state="readonly")
         self.org_combo.grid(row=0, column=1, padx=5, pady=5)
 
-        ttk.Label(self.filter_frame, text="Academic Year:").grid(row=0, column=2, padx=5, pady=5)
-        self.ay_entry = ttk.Entry(self.filter_frame)
+        ttk.Label(filter_frame, text="Academic Year:").grid(row=0, column=2, padx=5, pady=5)
+        self.ay_entry = ttk.Entry(filter_frame)
         self.ay_entry.grid(row=0, column=3, padx=5, pady=5)
 
-        ttk.Label(self.filter_frame, text="Semester:").grid(row=0, column=4, padx=5, pady=5)
-        self.sem_combo = ttk.Combobox(self.filter_frame, values=["1", "2"], state="readonly")
+        ttk.Label(filter_frame, text="Semester:").grid(row=0, column=4, padx=5, pady=5)
+        self.sem_combo = ttk.Combobox(filter_frame, values=["1", "2"], state="readonly")
         self.sem_combo.grid(row=0, column=5, padx=5, pady=5)
 
-        ttk.Button(self.filter_frame, text="Search", 
-                  command=self._search).grid(row=0, column=6, padx=20, pady=5)
+        ttk.Button(filter_frame, text="Search", command=self._search).grid(row=0, column=6, padx=20, pady=5)
 
-    def _init_treeview(self):
+        # Create Treeview
         cols = ("Student ID", "Name", "Organization", "Due Date", "Payment Date", "Amount", "Purpose")
         self.tree = ttk.Treeview(self.win, columns=cols, show="headings")
         for col in cols:
@@ -50,8 +55,11 @@ class LatePaymentsWindow(BasePaymentWindow):
         scrollbar.grid(row=1, column=1, sticky="ns")
         self.tree.configure(yscrollcommand=scrollbar.set)
 
+        # Configure grid weights
+        self.win.grid_rowconfigure(1, weight=1)
+        self.win.grid_columnconfigure(0, weight=1)
+
     def _search(self):
-        # Clear previous results
         for item in self.tree.get_children():
             self.tree.delete(item)
 
@@ -59,11 +67,13 @@ class LatePaymentsWindow(BasePaymentWindow):
         ay = self.ay_entry.get().strip()
         sem = self.sem_combo.get()
 
-        if not org_selection or not ay or not sem:
+        if not all([org_selection, ay, sem]):
             messagebox.showerror("Error", "Please fill in all filter criteria")
             return
 
         try:
+            org_id = int(org_selection.split(" - ")[0])
+            
             query = """
                 SELECT 
                     m.student_id,
@@ -85,10 +95,7 @@ class LatePaymentsWindow(BasePaymentWindow):
                     AND f.sem = ?
             """
             
-            org_id = int(org_selection.split(" - ")[0])
-            params = (org_id, ay, sem)
-
-            self.cursor.execute(query, params)
+            self.cursor.execute(query, (org_id, ay, sem))
             results = self.cursor.fetchall()
 
             if not results:
@@ -98,7 +105,5 @@ class LatePaymentsWindow(BasePaymentWindow):
             for row in results:
                 self.tree.insert("", "end", values=row)
 
-        except mariadb.Error as e:
-            messagebox.showerror("Database Error", f"Error fetching data: {e}")
-        except ValueError:
-            messagebox.showerror("Error", "Invalid input format")
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to fetch data: {e}")

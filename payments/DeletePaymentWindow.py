@@ -1,5 +1,5 @@
 from tkinter import ttk, messagebox
-from ..base_payment_window import BasePaymentWindow
+from .BasePaymentWindow import BasePaymentWindow
 
 class DeletePaymentWindow(BasePaymentWindow):
     def _init_ui(self):
