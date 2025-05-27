@@ -2,8 +2,9 @@ import sys
 import tkinter as tk
 from tkinter import ttk, messagebox
 import mariadb, subprocess, datetime
-from ADMIN.members.tab import MembersTab
-from ADMIN.payments.tab import PaymentsTab
+from .members.tab import MembersTab
+from .payments.tab import PaymentsTab
+from reports.tab import ReportsTab
 
 class StudentOrgApp:
     def __init__(self, root):
@@ -21,7 +22,7 @@ class StudentOrgApp:
                 user="admin",
                 password="admin",
                 host="127.0.0.1",
-                database="Project_Queries"
+                database="127proj"
             )
             self.cursor = self.conn.cursor()
         except mariadb.Error as e:
@@ -34,14 +35,17 @@ class StudentOrgApp:
         # Create tabs
         self.members_tab = ttk.Frame(self.member_notebook)
         self.payments_tab = ttk.Frame(self.member_notebook)
+        self.reports_tab = ttk.Frame(self.member_notebook)
 
         # Add tabs to notebook
         self.member_notebook.add(self.members_tab, text="Members")
         self.member_notebook.add(self.payments_tab, text="Fees and Payments")
+        self.member_notebook.add(self.reports_tab, text="Reports")
 
         # Initialize tab logic
         self.members_logic = MembersTab(self.members_tab, self.conn, self.cursor)
         self.payments_logic = PaymentsTab(self.payments_tab, self.conn, self.cursor)
+        self.reports_logic = ReportsTab(self.reports_tab, self.conn, self.cursor)
         
         # Log Out Button
         btn_frame = tk.Frame(self.root)
@@ -54,6 +58,9 @@ class StudentOrgApp:
     def logout(self):
         self.root.destroy()
         try:
+            # Change to parent directory before running auth.py
+            import os
+            os.chdir('..')
             subprocess.Popen(["python", "auth.py"])  
         except Exception as e:
             messagebox.showerror("Error", f"Failed to restart login window: {e}")
