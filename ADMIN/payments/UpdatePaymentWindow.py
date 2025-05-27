@@ -3,6 +3,7 @@ from tkinter import ttk, messagebox
 import datetime
 
 class UpdatePaymentWindow:
+    # Initialize window with database connection and refresh callback
     def __init__(self, parent, conn, cursor, refresh_callback=None):
         self.win = tk.Toplevel(parent)
         self.conn = conn
@@ -11,11 +12,13 @@ class UpdatePaymentWindow:
         self._check_records()
         self._init_ui()
 
+    # Check if any payment records exist
     def _check_records(self):
         self.cursor.execute("SELECT COUNT(*) FROM fee")
         count = self.cursor.fetchone()[0]
         self.has_records = count > 0
 
+    # Get list of organizations for dropdown
     def get_org_options(self):
         try:
             self.cursor.execute("SELECT org_id, name FROM org")
@@ -23,6 +26,7 @@ class UpdatePaymentWindow:
         except Exception:
             return []
 
+    # Create main window layout
     def _init_ui(self):
         self.win.title("Update Payment Record")
         self.win.geometry("380x500")
@@ -42,6 +46,7 @@ class UpdatePaymentWindow:
         self._init_search_section()
         self._init_update_form()
 
+    # Create search section UI
     def _init_search_section(self):
         ttk.Label(self.search_frame, text="Bill Number:").grid(row=0, column=0, padx=5, pady=5)
         self.bill_entry = ttk.Entry(self.search_frame)
@@ -50,6 +55,7 @@ class UpdatePaymentWindow:
         ttk.Button(self.search_frame, text="Load Payment", 
                   command=self._load_payment).grid(row=0, column=2, padx=20, pady=5)
 
+    # Create update form UI
     def _init_update_form(self):
         self.labels = [
             "Student ID", "Organization", "Academic Year", "Semester", "Transaction Date",
@@ -79,7 +85,8 @@ class UpdatePaymentWindow:
                 # Store both entries in a tuple
                 self.entries[label] = (year1, year2)
                 continue
-                
+            
+            # Dropdown input for registered organizations, status, and semester
             if label == "Organization":
                 entry = ttk.Combobox(self.update_frame, values=self.get_org_options(), state="readonly")
             elif label == "Status":
@@ -89,11 +96,12 @@ class UpdatePaymentWindow:
             else:
                 entry = ttk.Entry(self.update_frame)
             entry.grid(row=i, column=1, padx=5, pady=5, sticky="w")
-            self.entries[label] = entry
+            self.entries[label] = entry #append entry to dictionary
 
         ttk.Button(self.update_frame, text="Save Changes", 
                   command=self._save_changes).grid(row=len(self.labels)+1, column=0, columnspan=2, pady=15)
 
+    # Load payment details into form
     def _load_payment(self):
         bill_num = self.bill_entry.get().strip()
         if not bill_num:
@@ -114,14 +122,14 @@ class UpdatePaymentWindow:
                 return
 
             for entry in self.entries.values():
-                if isinstance(entry, tuple):  # Academic Year entries
+                if isinstance(entry, tuple):  # for Academic Year 
                     entry[0].config(state="normal")
                     entry[1].config(state="normal")
                 else:
                     entry.config(state="normal")
 
             # Handle Academic Year
-            if payment[10]:  # Assuming ay is in column 10
+            if payment[10]:  
                 year1, year2 = payment[10].split('-')
                 self.entries["Academic Year"][0].delete(0, 'end')
                 self.entries["Academic Year"][0].insert(0, year1)
@@ -148,6 +156,7 @@ class UpdatePaymentWindow:
         except Exception as e:
             messagebox.showerror("Database Error", f"Error loading payment: {e}")
 
+    # Save updated payment details
     def _save_changes(self):
         try:
             bill_num = self.bill_entry.get().strip()
@@ -188,7 +197,7 @@ class UpdatePaymentWindow:
                        due_date, status, amount, purpose]):
                 messagebox.showerror("Error", "Please fill all required fields")
                 return
-
+            # Update the database with updated details
             self.cursor.execute("""
                 UPDATE fee 
                 SET student_id=?, org_id=?, ay=?, sem=?, transaction_date=?, 
@@ -203,6 +212,7 @@ class UpdatePaymentWindow:
             if self.refresh_callback:
                 self.refresh_callback()
 
+        # Error handling
         except Exception as e:
             self.conn.rollback()
             messagebox.showerror("Error", f"Failed to update payment: {e}")

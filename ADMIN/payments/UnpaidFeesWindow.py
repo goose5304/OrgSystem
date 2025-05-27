@@ -2,12 +2,14 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 class UnpaidFeesWindow:
+    # Initialize main window and database connection
     def __init__(self, parent, conn, cursor):
         self.win = tk.Toplevel(parent)
         self.conn = conn
         self.cursor = cursor
         self._init_ui()
 
+    # Get list of organizations for dropdown
     def get_org_options(self):
         try:
             self.cursor.execute("""
@@ -19,42 +21,41 @@ class UnpaidFeesWindow:
         except Exception:
             return []
 
+    # Setup window layout and components
     def _init_ui(self):
         self.win.title("View Unpaid Fees")
         self.win.geometry("800x600")
 
-        # Create filter frame
+        # Filter section setup
         filter_frame = ttk.Frame(self.win, padding="10")
         filter_frame.grid(row=0, column=0, sticky="ew")
 
-        # Add filter controls
+        # Organization dropdown setup
         ttk.Label(filter_frame, text="Organization:").grid(row=0, column=0, padx=5, pady=5)
         self.org_combo = ttk.Combobox(filter_frame, values=self.get_org_options(), state="readonly")
         self.org_combo.grid(row=0, column=1, padx=5, pady=5)
 
-        # Academic Year frame
+        # Academic Year input setup
         ttk.Label(filter_frame, text="Academic Year:").grid(row=0, column=2, padx=5, pady=5)
         ay_frame = ttk.Frame(filter_frame)
         ay_frame.grid(row=0, column=3, padx=5, pady=5)
         
-        # First year entry
+        # Year input boxes setup
         self.year1 = ttk.Entry(ay_frame, width=4)
         self.year1.grid(row=0, column=0)
-        
-        # Dash label
         ttk.Label(ay_frame, text="-").grid(row=0, column=1, padx=2)
-        
-        # Second year entry
         self.year2 = ttk.Entry(ay_frame, width=4)
         self.year2.grid(row=0, column=2)
 
+        # Semester dropdown setup
         ttk.Label(filter_frame, text="Semester:").grid(row=0, column=4, padx=5, pady=5)
         self.sem_combo = ttk.Combobox(filter_frame, values=["1", "2"], state="readonly")
         self.sem_combo.grid(row=0, column=5, padx=5, pady=5)
 
+        # Search button setup
         ttk.Button(filter_frame, text="Search", command=self._search).grid(row=0, column=6, padx=20, pady=5)
 
-        # Create Treeview
+        # Results treeview setup
         cols = ("Student ID", "Name", "Organization", "Due Date", "Amount", "Purpose")
         self.tree = ttk.Treeview(self.win, columns=cols, show="headings")
         for col in cols:
@@ -62,30 +63,33 @@ class UnpaidFeesWindow:
             self.tree.column(col, width=120, anchor=tk.CENTER)
         self.tree.grid(row=1, column=0, sticky="nsew", padx=10, pady=10)
 
-        # Add scrollbar
+        # Scrollbar setup
         scrollbar = ttk.Scrollbar(self.win, orient="vertical", command=self.tree.yview)
         scrollbar.grid(row=1, column=1, sticky="ns")
         self.tree.configure(yscrollcommand=scrollbar.set)
 
-        # Configure grid weights
+        # Configure window resize behavior
         self.win.grid_rowconfigure(1, weight=1)
         self.win.grid_columnconfigure(0, weight=1)
 
+    # Handle search functionality and display results
     def _search(self):
+        # Clear previous results
         for item in self.tree.get_children():
             self.tree.delete(item)
 
+        # Get filter values
         org_selection = self.org_combo.get()
         year1_val = self.year1.get().strip()
         year2_val = self.year2.get().strip()
         sem = self.sem_combo.get()
 
-        # Validate inputs
+        # Input validation
         if not org_selection or not sem:
             messagebox.showerror("Error", "Please fill in all filter criteria")
             return
 
-        # Validate academic year
+        # Academic year validation
         try:
             if not year1_val or not year2_val:
                 raise ValueError("Please fill in both academic years")
@@ -100,8 +104,10 @@ class UnpaidFeesWindow:
         academic_year = f"{year1_val}-{year2_val}"
 
         try:
+            # Extract org_id from selection
             org_id = int(org_selection.split(" - ")[0])
             
+            # Query unpaid fees
             query = """
                 SELECT m.student_id, 
                        CONCAT(m.fname, ' ', COALESCE(m.minit, ''), ' ', m.lname) as full_name,
@@ -120,6 +126,7 @@ class UnpaidFeesWindow:
                     AND f.sem = ?
             """
             
+            # Execute query and display results
             self.cursor.execute(query, (org_id, academic_year, sem))
             results = self.cursor.fetchall()
 
@@ -127,6 +134,7 @@ class UnpaidFeesWindow:
                 messagebox.showinfo("No Results", "No unpaid fees found")
                 return
 
+            # Populate treeview with results
             for row in results:
                 self.tree.insert("", "end", values=row)
 

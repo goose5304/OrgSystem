@@ -10,6 +10,7 @@ class AddPaymentWindow:
         self.refresh_callback = refresh_callback
         self._init_ui()
 
+    #Fetches the list of registered organizations from the database
     def get_org_options(self):
         try:
             self.cursor.execute("SELECT org_id, name FROM org")
@@ -19,7 +20,7 @@ class AddPaymentWindow:
 
     def _init_ui(self):
         self.win.title("Add Payment")
-        self.win.geometry("400x500")  # Increased height to accommodate new field
+        self.win.geometry("400x500")  
         
         # Add form fields
         self.labels = [
@@ -27,6 +28,7 @@ class AddPaymentWindow:
             "Transaction Date (YYYY-MM-DD)", "Due Date (YYYY-MM-DD)", 
             "Date of Payment (optional)", "Status", "Amount", "Purpose"
         ]
+        # Initialize entries Dictionary
         self.entries = {}
         
         # Create form fields
@@ -52,7 +54,8 @@ class AddPaymentWindow:
                 # Store both entries in a tuple
                 self.entries[label] = (year1, year2)
                 continue
-                
+
+            #Drop down input for registered orgs    
             if label == "Organization":
                 ent = ttk.Combobox(self.win, values=self.get_org_options(), state="readonly")
             elif label == "Status":
@@ -67,6 +70,7 @@ class AddPaymentWindow:
         ttk.Button(self.win, text="Save", command=self._save).grid(
             row=len(self.labels), column=0, columnspan=2, pady=15)
 
+    # To validate that student exists 
     def _validate_student(self):
         try:
             student_id = self.entries["Student ID"].get().strip()
@@ -83,6 +87,7 @@ class AddPaymentWindow:
             messagebox.showerror("Error", "Invalid Student ID format")
             return False
 
+    #Records and saves the payment record in the database
     def _save(self):
         if not self._validate_student():
             return
@@ -108,7 +113,7 @@ class AddPaymentWindow:
 
             academic_year = f"{year1_val}-{year2_val}"
             
-            # Get other fields
+            # Get attributes
             student_id = self.entries["Student ID"].get().strip()
             org_selection = self.entries["Organization"].get().strip()
             semester = self.entries["Semester"].get()
@@ -119,18 +124,21 @@ class AddPaymentWindow:
             amount = self.entries["Amount"].get().strip()
             purpose = self.entries["Purpose"].get().strip()
 
+            # If there are blanks
             if not org_selection or not all([semester, trans_date, due_date, status, amount, purpose]):
                 messagebox.showerror("Error", "Please fill all required fields")
                 return
 
             org_id = int(org_selection.split(" - ")[0])
 
+            # Makes sure amount is a valid input
             try:
                 amount = float(amount)
             except ValueError:
                 messagebox.showerror("Error", "Amount must be a number")
                 return
 
+            # Validate date formats
             for date_str in [trans_date, due_date]:
                 try:
                     datetime.datetime.strptime(date_str, "%Y-%m-%d")
@@ -145,6 +153,7 @@ class AddPaymentWindow:
                     messagebox.showerror("Error", "Invalid payment date format. Use YYYY-MM-DD")
                     return
 
+            # Insert payment record into database
             self.cursor.execute("""
                 INSERT INTO fee (student_id, org_id, ay, sem, transaction_date, due_date,
                                date_of_payment, status, amount, purpose)
@@ -154,10 +163,11 @@ class AddPaymentWindow:
         
             self.conn.commit()
             messagebox.showinfo("Success", "Payment added successfully")
-            self.win.destroy()
+            self.win.destroy() #close the window
             if self.refresh_callback:
                 self.refresh_callback()
             
+        #Error handling 
         except Exception as e:
             self.conn.rollback()
             messagebox.showerror("Error", f"Failed to add payment: {e}")

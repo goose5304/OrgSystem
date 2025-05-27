@@ -20,7 +20,7 @@ class StudentOrgApp:
                 user="admin",
                 password="admin",
                 host="127.0.0.1",
-                database="Project_Queries"
+                database="127proj"
             )
             self.cursor = self.conn.cursor()
         except mariadb.Error as e:

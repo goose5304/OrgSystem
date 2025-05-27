@@ -2,6 +2,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 class DeletePaymentWindow:
+    # Initialize window with database connection and refresh callback
     def __init__(self, parent, conn, cursor, refresh_callback=None):
         self.win = tk.Toplevel(parent)
         self.conn = conn
@@ -10,11 +11,13 @@ class DeletePaymentWindow:
         self._check_records()
         self._init_ui()
 
+    # Check if any payment records exist
     def _check_records(self):
         self.cursor.execute("SELECT COUNT(*) FROM fee")
         count = self.cursor.fetchone()[0]
         self.has_records = count > 0
 
+    # Create window layout and input fields
     def _init_ui(self):
         self.win.title("Delete Payment Record")
         self.win.geometry("400x200")
@@ -31,6 +34,7 @@ class DeletePaymentWindow:
         ttk.Button(self.win, text="Delete", 
                   command=self._delete).grid(row=1, column=0, columnspan=2, pady=15)
 
+    # Handle deletion process and validation
     def _delete(self):
         bill_num = self.bill_entry.get().strip()
         if not bill_num:
@@ -63,15 +67,16 @@ Organization: {record[2]}"""
                 confirm_message, 
                 icon='warning'):
                 return
-
+            # Remove the payment record from the database
             self.cursor.execute("DELETE FROM fee WHERE bill_num = ?", (bill_num,))
             self.conn.commit()
             messagebox.showinfo("Success", "Payment record deleted successfully", 
                               icon='info')
-            self.win.destroy()
+            self.win.destroy() # Close the window after deletion
             if self.refresh_callback:
                 self.refresh_callback()
 
+        #Error Handling
         except Exception as e:
             self.conn.rollback()
             messagebox.showerror("Database Error", 

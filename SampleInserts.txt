@@ -1,0 +1,55 @@
+-- 1. Insert organizations first (parent table)
+INSERT INTO org (org_id, type, name, active_members, total_members) VALUES
+(1, 'Academic', 'Computer Society', 50, 60),
+(2, 'Academic', 'Engineering Council', 40, 45),
+(3, 'Student Body', 'Student Government', 30, 35),
+(4, 'Cultural', 'Dance Troupe', 25, 30),
+(5, 'Sports', 'Basketball Varsity', 15, 20);
+
+-- 2. Insert members (parent table)
+INSERT INTO member (student_id, fname, minit, lname, gender, degprog) VALUES
+(202100001, 'John', 'A', 'Smith', 'M', 'BSCS'),
+(202100002, 'Mary', 'B', 'Johnson', 'F', 'BSCS'),
+(202100003, 'Peter', 'C', 'Williams', 'M', 'BSEE'),
+(202100004, 'Sarah', 'D', 'Brown', 'F', 'BSEE'),
+(202100005, 'Michael', 'E', 'Davis', 'M', 'BSME'),
+(202200001, 'Emma', 'F', 'Wilson', 'F', 'BSCS'),
+(202200002, 'James', 'G', 'Taylor', 'M', 'BSEE'),
+(202200003, 'Sophia', 'H', 'Anderson', 'F', 'BSME'),
+(202200004, 'David', 'I', 'Martinez', 'M', 'BSCS'),
+(202200005, 'Olivia', 'J', 'Garcia', 'F', 'BSEE');
+
+-- 3. Insert serves relationships (child table - needs both org_id and student_id to exist)
+INSERT INTO serves (student_id, org_id, ay, semester, status, role, committee, batch) VALUES
+(202100001, 1, '23-24', 1, 'Active', 'Member', 'General', 2021),
+(202100002, 1, '23-24', 1, 'Active', 'Secretary', 'Executive', 2021),
+(202100003, 2, '23-24', 1, 'Active', 'Member', 'General', 2021),
+(202100004, 2, '23-24', 1, 'Active', 'Treasurer', 'Executive', 2021),
+(202100005, 3, '23-24', 1, 'Active', 'President', 'Executive', 2021),
+(202200001, 3, '23-24', 1, 'Active', 'Member', 'General', 2022),
+(202200002, 4, '23-24', 1, 'Active', 'Member', 'General', 2022),
+(202200003, 4, '23-24', 1, 'Active', 'Vice President', 'Executive', 2022),
+(202200004, 5, '23-24', 1, 'Active', 'Captain', 'Sports', 2022),
+(202200005, 5, '23-24', 1, 'Active', 'Member', 'Sports', 2022);
+
+INSERT INTO fee (student_id, org_id, ay, sem, transaction_date, due_date, date_of_payment, status, amount, purpose) VALUES
+(202100001, 1, '23-24', 1, '2023-08-01', '2023-08-15', '2023-08-10', 'paid', 500, 'Membership'),
+(202100001, 1, '23-24', 2, '2024-01-05', '2024-01-20', NULL, 'unpaid', 500, 'Project'),
+(202100002, 1, '23-24', 1, '2023-08-01', '2023-08-15', '2023-08-20', 'paid', 500, 'Membership'),
+(202100002, 1, '23-24', 2, '2024-01-05', '2024-01-20', NULL, 'unpaid', 800, 'Workshop'),
+(202100003, 2, '23-24', 1, '2023-08-02', '2023-08-20', '2023-08-25', 'paid', 700, 'Council'),
+(202100003, 2, '23-24', 2, '2024-01-10', '2024-01-25', NULL, 'unpaid', 700, 'Event'),
+(202100004, 2, '23-24', 1, '2023-08-02', '2023-08-20', '2023-09-01', 'paid', 700, 'Council'),
+(202100004, 2, '23-24', 2, '2024-01-10', '2024-01-25', '2024-02-01', 'paid', 1000, 'Project'),
+(202100005, 3, '23-24', 1, '2023-08-05', '2023-08-25', '2023-08-24', 'paid', 1000, 'Student Gov'),
+(202100005, 3, '23-24', 2, '2024-01-15', '2024-01-30', NULL, 'unpaid', 1000, 'Activity'),
+(202200001, 3, '23-24', 1, '2023-08-05', '2023-08-25', '2023-09-05', 'paid', 1000, 'Student Gov'),
+(202200001, 3, '23-24', 2, '2024-01-15', '2024-01-30', '2024-02-15', 'paid', 1200, 'Event'),
+(202200002, 4, '23-24', 1, '2023-08-07', '2023-08-30', '2023-09-10', 'paid', 800, 'Membership'),
+(202200002, 4, '23-24', 2, '2024-01-20', '2024-02-05', NULL, 'unpaid', 1500, 'Costume'),
+(202200003, 4, '23-24', 1, '2023-08-07', '2023-08-30', '2023-08-29', 'paid', 800, 'Membership'),
+(202200003, 4, '23-24', 2, '2024-01-20', '2024-02-05', '2024-02-10', 'paid', 1500, 'Performance'),
+(202200004, 5, '23-24', 1, '2023-08-10', '2023-09-01', '2023-09-15', 'paid', 1200, 'Uniform'),
+(202200004, 5, '23-24', 2, '2024-01-25', '2024-02-10', NULL, 'unpaid', 1000, 'Equipment'),
+(202200005, 5, '23-24', 1, '2023-08-10', '2023-09-01', '2023-09-20', 'paid', 1200, 'Uniform'),
+(202200005, 5, '23-24', 2, '2024-01-25', '2024-02-10', '2024-02-25', 'paid', 1000, 'Training');
