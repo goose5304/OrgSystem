@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS member (
 	lname VARCHAR(20) NOT NULL, 
 	suffix VARCHAR(5),
 	gender VARCHAR(5),
-	degprog VARCHAR(20) NOT NULL
+	degprog VARCHAR(100) NOT NULL
 );
 
 -- Org Table
