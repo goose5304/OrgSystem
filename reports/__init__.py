@@ -1,1 +1,3 @@
- 
+"""
+Reports package initialization
+""" 

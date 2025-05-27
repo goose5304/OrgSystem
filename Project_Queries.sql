@@ -1,4 +1,4 @@
-
+-- CMSC 127 - Project Queries
 
 -- Create user & grant access 
 CREATE OR REPLACE USER 'admin' IDENTIFIED BY 'admin';
@@ -9,6 +9,20 @@ USE '127proj';
 CREATE OR REPLACE USER 'm1' IDENTIFIED BY 'daphne';
 CREATE VIEW m1_fees AS SELECT * FROM member WHERE student_id = 0;		-- initialize as empty view
 GRANT SELECT ON 127proj.m1_fees TO 'm1';
+
+-- Create user m1 and grant view access
+CREATE OR REPLACE USER 'm1'@'localhost' IDENTIFIED BY 'daphne';
+CREATE VIEW m1_fees AS SELECT * FROM member WHERE student_id = 0;
+GRANT SELECT ON 127proj.m1_fees TO 'm1'@'localhost';
+
+-- Create user m2 and grant view access
+CREATE OR REPLACE USER 'm2'@'localhost' IDENTIFIED BY 'uno';
+CREATE VIEW m2_fees AS SELECT * FROM member WHERE student_id = 0;
+GRANT SELECT ON 127proj.m2_fees TO 'm2'@'localhost';
+
+-- Create user m3 and grant view access
+CREATE OR REPLACE USER 'm3'@'localhost' IDENTIFIED BY 'dylan';
+CREATE VIEW m3_fees AS SELECT * FROM member WHERE student_id = 0;
 
 GRANT ALL ON 127proj.* TO 'admin';
 
@@ -44,7 +58,7 @@ CREATE TABLE IF NOT EXISTS fee (
     bill_num INT(4) AUTO_INCREMENT PRIMARY KEY,
     student_id INT(9) NOT NULL,
     org_id INT(3) NOT NULL,
-    ay VARCHAR(5) NOT NULL,  -- Added academic year field (format: yyyy-yyyy)
+    ay VARCHAR(5) NOT NULL,  -- Added academic year field (format: yy-yy)
     sem INT(1) NOT NULL,
     transaction_date DATE NOT NULL,
     due_date DATE NOT NULL,
@@ -61,7 +75,7 @@ CREATE TABLE IF NOT EXISTS serves (
 	mem_id INT(4) AUTO_INCREMENT,
 	student_id INT(9),
 	org_id INT(3),
-	ay VARCHAR(5) DEFAULT NULL, -- acad year kung kailan nagserve
+	ay VARCHAR(5) DEFAULT NULL,
 	semester INT(1) DEFAULT NULL,
 	committee VARCHAR(25) DEFAULT NULL,
 	batch INT(4), -- 
@@ -103,38 +117,36 @@ DELIMITER ;
 
 
 
-
--- SAMPLE REPORTS. Ito yung nasa Project Specs under 'SQL Project'
 -- Sample Reports --------------------------------------------------------------------------------------------------------------------------
 
--- Number of Students per Degree Program
-SELECT degprog, COUNT(student_id) "Number of Students" 
-FROM member
-GROUP BY degprog;
+-- -- Number of Students per Degree Program
+-- SELECT degprog, COUNT(student_id) "Number of Students" 
+-- FROM member
+-- GROUP BY degprog;
 
--- Percentage of Student per Degree Program
-SELECT degprog, (COUNT(student_id)/(SELECT count(student_id) from member))*100 "Percentage of Students" 
-FROM member
-GROUP BY degprog;
+-- -- Percentage of Student per Degree Program
+-- SELECT degprog, (COUNT(student_id)/(SELECT count(student_id) from member))*100 "Percentage of Students" 
+-- FROM member
+-- GROUP BY degprog;
 
--- Percentage of Active Members per org
-SELECT org_id, name, (active_members/total_members)*100 "Percentage of Active Members"
-FROM org
-GROUP BY org_id;
+-- -- Percentage of Active Members per org
+-- SELECT org_id, name, (active_members/total_members)*100 "Percentage of Active Members"
+-- FROM org
+-- GROUP BY org_id;
 
--- List all students with their org
-SELECT m.student_id, m.fname, m.minit, m.lname, m.suffix, m.gender, m.degprog, o.name "org_name"
-FROM member m
-LEFT JOIN serves s ON m.student_id = s.student_id
-LEFT JOIN org o ON s.org_id = o.org_id;
+-- -- List all students with their org
+-- SELECT m.student_id, m.fname, m.minit, m.lname, m.suffix, m.gender, m.degprog, o.name "org_name"
+-- FROM member m
+-- LEFT JOIN serves s ON m.student_id = s.student_id
+-- LEFT JOIN org o ON s.org_id = o.org_id;
 
--- Percentage of the students per org
-SELECT o.name "org_name",
-(COUNT(m.student_id)/(SELECT count(student_id) from member))*100 "Percentage of Students"
-FROM member m
-LEFT JOIN serves s ON m.student_id = s.student_id
-LEFT JOIN org o ON s.org_id = o.org_id
-GROUP BY o.name;
+-- -- Percentage of the students per org
+-- SELECT o.name "org_name",
+-- (COUNT(m.student_id)/(SELECT count(student_id) from member))*100 "Percentage of Students"
+-- FROM member m
+-- LEFT JOIN serves s ON m.student_id = s.student_id
+-- LEFT JOIN org o ON s.org_id = o.org_id
+-- GROUP BY o.name;
 
 -- Reference/s used:
 -- https://stackoverflow.com/questions/217945/can-i-have-multiple-primary-keys-in-a-single-table

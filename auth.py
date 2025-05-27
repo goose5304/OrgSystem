@@ -30,8 +30,16 @@ def generate_credentials_file():
         students = cursor.fetchall() 
         print(f"Found {len(students)} students in database")
 
+        # Initialize credentials dictionary
+        credentials = {}
+        
         if not students:
             print("No students found in member table. Creating test credentials...")
+            # Add some test credentials if needed
+            credentials = {
+                "202011111": "Dylan",
+                "2020-00002": "Student"
+            }
         else:
             # Create dictionary of credentials from database
             credentials = {str(student_id): fname for student_id, fname in students} 

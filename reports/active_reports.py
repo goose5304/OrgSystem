@@ -1,5 +1,5 @@
 """
-Active Reports logic and SQL queries.
+Active Reports logic.
 """
 def run_active_report(cursor, org_id, n_semesters):
     """

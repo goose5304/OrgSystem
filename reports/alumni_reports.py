@@ -1,5 +1,5 @@
 """
-Alumni Reports logic and SQL queries.
+Alumni Reports logic.
 """
 def run_alumni_report(cursor, org_id, as_of_date):
     """

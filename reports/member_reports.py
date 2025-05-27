@@ -1,5 +1,5 @@
 """
-Member Reports logic and SQL queries.
+Member Reports logic.
 """
 
 def run_member_report(cursor, org_id, acad_year, status, role_type, committee, degprog, batch, sort_order):
