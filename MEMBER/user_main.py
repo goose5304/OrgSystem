@@ -2,6 +2,7 @@ import sys
 import tkinter as tk
 from tkinter import ttk, messagebox
 import mariadb
+import subprocess
 
 from MEMBER.profile_tab import create_profile_tab
 from MEMBER.fees_tab import create_fees_tab
@@ -43,3 +44,12 @@ class memberPOV:
         # Tabs
         create_profile_tab(self.member_notebook, self.student_id, self.fname, self.minit, self.lname, self.suffix, self.gender, self.degprog)
         create_fees_tab(self.member_notebook, student_id=self.username)
+        logout_btn = ttk.Button(self.root, text="Log Out", command=self.logout)
+        logout_btn.pack(pady=10, anchor="ne", padx=10)
+
+    def logout(self):
+        self.root.destroy()
+        try:
+            subprocess.Popen(["python", "auth.py"])  # Replace with your login script filename if different
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to restart login window: {e}")

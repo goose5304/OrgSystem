@@ -1,8 +1,7 @@
 import sys
 import tkinter as tk
 from tkinter import ttk, messagebox
-import mariadb
-import datetime
+import mariadb, subprocess, datetime
 from ADMIN.members.tab import MembersTab
 from ADMIN.payments.tab import PaymentsTab
 
@@ -12,7 +11,9 @@ class StudentOrgApp:
         self.root.title("Student Organization Management System")
         self.root.geometry("1000x600")
 
-        self.root.rowconfigure(0, weight=1)
+        # Configure grid weights
+        self.root.rowconfigure(0, weight=1)  # Notebook row
+        self.root.rowconfigure(1, weight=0)  # Button row
         self.root.columnconfigure(0, weight=1)
 
         try:
@@ -41,6 +42,22 @@ class StudentOrgApp:
         # Initialize tab logic
         self.members_logic = MembersTab(self.members_tab, self.conn, self.cursor)
         self.payments_logic = PaymentsTab(self.payments_tab, self.conn, self.cursor)
+        
+        # Log Out Button
+        btn_frame = tk.Frame(self.root)
+        btn_frame.grid(row=1, column=0, sticky="ew", pady=5, padx=10)
+        btn_frame.columnconfigure(0, weight=1)  # Allow button to align right
+        
+        logout_btn = ttk.Button(btn_frame, text="Log Out", command=self.logout)
+        logout_btn.grid(row=0, column=0, sticky="e")
+
+    def logout(self):
+        self.root.destroy()
+        try:
+            subprocess.Popen(["python", "auth.py"])  
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to restart login window: {e}")
+
 
 def main():
     root = tk.Tk()
