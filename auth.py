@@ -76,7 +76,7 @@ def authenticate():
     entered_password = password_entry.get().strip()
      
     if not entered_username or not entered_password:
-        messagebox.showerror("Login Failed", "Please enter both student number and password")
+        messagebox.showerror("Login Failed", "Please enter both ID and password")
         return
         
     # Load credentials from file 
@@ -93,8 +93,8 @@ def authenticate():
             return
     
     # for debugging !!
-    print(f"Login attempt - student number: {entered_username}")
-    print(f"Available student numbers: {list(credentials.keys())}")
+    print(f"Login attempt - ID: {entered_username}")
+    print(f"Available student numbers (ID): {list(credentials.keys())}")
     
     # check credentials
     if entered_username in credentials and credentials[entered_username] == entered_password: 
@@ -129,7 +129,7 @@ def authenticate():
             app_root.mainloop()
         else:
             print(f"Login still failed after reset. Available usernames: {list(credentials.keys()) if credentials else 'None'}")
-            messagebox.showerror("Login Failed", "Invalid username or password") 
+            messagebox.showerror("Login Failed", "Invalid ID or password") 
 
 def reset_credentials():
     try:
@@ -154,7 +154,7 @@ root.geometry("500x350")
 tk.Label(root, text="Student Login System", font=("Arial", 16, "bold")).pack(pady=15)
 
 # Login form
-tk.Label(root, text="Username:", font=("Arial", 10)).pack(pady=5) 
+tk.Label(root, text="ID:", font=("Arial", 10)).pack(pady=5) 
 username_entry = tk.Entry(root, width=25, font=("Arial", 10)) 
 username_entry.pack(pady=5) 
 
