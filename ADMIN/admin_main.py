@@ -3,8 +3,8 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 import mariadb
 import datetime
-from members.tab import MembersTab
-from payments.tab import PaymentsTab
+from ADMIN.members.tab import MembersTab
+from ADMIN.payments.tab import PaymentsTab
 
 class StudentOrgApp:
     def __init__(self, root):

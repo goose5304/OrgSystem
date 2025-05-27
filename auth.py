@@ -2,7 +2,8 @@ import tkinter as tk
 from tkinter import messagebox 
 import json 
 import os 
-from main import StudentOrgApp 
+from ADMIN.admin_main import StudentOrgApp 
+from MEMBER.user_main import memberPOV
 import mariadb 
 
 # GENERATING USER.TXT 
@@ -75,7 +76,7 @@ def authenticate():
     entered_password = password_entry.get().strip()
      
     if not entered_username or not entered_password:
-        messagebox.showerror("Login Failed", "Please enter both student number and password")
+        messagebox.showerror("Login Failed", "Please enter both ID and password")
         return
         
     # Load credentials from file 
@@ -92,12 +93,23 @@ def authenticate():
             return
     
     # for debugging !!
-    print(f"Login attempt - student number: {entered_username}")
-    print(f"Available student numbers: {list(credentials.keys())}")
+    print(f"Login attempt - ID: {entered_username}")
+    print(f"Available student numbers (ID): {list(credentials.keys())}")
     
     # check credentials
     if entered_username in credentials and credentials[entered_username] == entered_password: 
         messagebox.showinfo("Login Success", f"Welcome, {entered_password}!") 
+        root.destroy() 
+
+        # subject to change, will be member's POV
+        app_root = tk.Tk() 
+        app = memberPOV(app_root, username = entered_username) 
+        app_root.mainloop() 
+
+    elif entered_username == "admin" and entered_password == "admin127":
+        print("ADMIN is logged in")
+
+        messagebox.showinfo("Login Success", f"Welcome back, Admin!") 
         root.destroy() 
 
         app_root = tk.Tk() 
@@ -113,11 +125,11 @@ def authenticate():
             root.destroy() 
             
             app_root = tk.Tk() 
-            app = StudentOrgApp(app_root) 
+            app = memberPOV(app_root, username = entered_password) 
             app_root.mainloop()
         else:
             print(f"Login still failed after reset. Available usernames: {list(credentials.keys()) if credentials else 'None'}")
-            messagebox.showerror("Login Failed", "Invalid student number or password") 
+            messagebox.showerror("Login Failed", "Invalid ID or password") 
 
 def reset_credentials():
     try:
@@ -142,7 +154,7 @@ root.geometry("500x350")
 tk.Label(root, text="Student Login System", font=("Arial", 16, "bold")).pack(pady=15)
 
 # Login form
-tk.Label(root, text="Student Number:", font=("Arial", 10)).pack(pady=5) 
+tk.Label(root, text="ID:", font=("Arial", 10)).pack(pady=5) 
 username_entry = tk.Entry(root, width=25, font=("Arial", 10)) 
 username_entry.pack(pady=5) 
 
