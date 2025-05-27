@@ -251,7 +251,7 @@ class AddExistingMember:
                         return
                 else:
                     # For non-executive roles, committee should be empty string (not NULL)
-                    committee = "NULL"
+                    committee = ""
 
                 # Insert into serves table
                 self.cursor.execute(

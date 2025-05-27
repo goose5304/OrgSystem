@@ -65,11 +65,13 @@ class AddNewMember:
             elif field == "Committee":
                 entry = ttk.Combobox(win, textvariable=committee_var, values=committee_options, state="disabled")
             elif field == "Semester":
-                entry = ttk.Combobox(win, textvariable=semester_var, values=semester_options, state="disabled")
+                entry = ttk.Combobox(win, textvariable=semester_var, values=semester_options, state="readonly")
             elif field == "Status":
                 entry = ttk.Combobox(win, textvariable=status_var, values=status_options, state="readonly")
             elif field == "Organization":
                 entry = ttk.Combobox(win, values=org_options, state="readonly")
+            elif field == "Academic Year":
+                entry = ttk.Entry(win)
             else:
                 entry = ttk.Entry(win)
 
@@ -114,12 +116,8 @@ class AddNewMember:
             role = role_var.get()
             is_exec = role == "Executive Committee"
             entries["Committee"].config(state="readonly" if is_exec else "disabled")
-            entries["Academic Year"].config(state="normal" if is_exec else "disabled")
-            entries["Semester"].config(state="readonly" if is_exec else "disabled")
             if not is_exec:
                 entries["Committee"].set("")
-                entries["Academic Year"].delete(0, tk.END)
-                entries["Semester"].set("")
 
         role_var.trace_add("write", on_role_change)
 
@@ -133,7 +131,7 @@ class AddNewMember:
                 gender = entries["Gender"].get().strip()
                 degprog = entries["Degree Program"].get().strip()
                 status = status_var.get().strip()
-                grad_date = graduation_entry.get().strip() if status == "alumni" else "NULL"
+                grad_date = graduation_entry.get().strip() if status == "alumni" else None
                 role = entries["Role"].get().strip()
                 committee = entries["Committee"].get().strip()
                 ay = entries["Academic Year"].get().strip()
@@ -141,6 +139,7 @@ class AddNewMember:
                 batch = entries["Batch"].get().strip()
                 org_selection = entries["Organization"].get().strip()
 
+                # Validation
                 if not sid.isdigit() or len(sid) != 9:
                     messagebox.showerror("Validation Error", "Invalid Student ID.")
                     return
@@ -160,6 +159,10 @@ class AddNewMember:
 
                 if not status:
                     messagebox.showerror("Validation Error", "Status is required.")
+                    return
+
+                if not ay or not semester or not batch:
+                    messagebox.showerror("Validation Error", "Academic Year, Semester, and Batch are required.")
                     return
 
                 if status == "alumni":
@@ -184,10 +187,32 @@ class AddNewMember:
                     messagebox.showerror("Validation Error", "Organization is required.")
                     return
 
-                if role == "Executive Committee" and (not committee or not ay or not semester):
-                    messagebox.showerror("Validation Error", "Executive Committee must have Committee, Academic Year, and Semester.")
-                    return
+                # Additional validation for Executive Committee
+                if role == "Executive Committee":
+                    if not committee:
+                        messagebox.showerror("Validation Error", "Committee position is required for Executive Committee role.")
+                        return
+                    
+                    # Check if committee position already exists for this org/ay/semester
+                    if org_selection != "Add New Organization":
+                        temp_org_id = int(org_selection.split(" - ")[0])
+                        self.cursor.execute("""
+                            SELECT * FROM serves WHERE org_id = ? AND ay = ? AND semester = ? AND committee = ?
+                        """, (temp_org_id, ay, semester, committee))
+                        if self.cursor.fetchone():
+                            messagebox.showerror("Validation Error", f"{committee} position already assigned for this organization in {ay} semester {semester}.")
+                            return
+                    
+                    # Check if student is already an exec in another org for same ay/semester
+                    self.cursor.execute("""
+                        SELECT org_id FROM serves WHERE student_id = ? AND ay = ? AND semester = ? AND role = 'Executive Committee'
+                    """, (int(sid), ay, semester))
+                    existing_exec = self.cursor.fetchone()
+                    if existing_exec:
+                        messagebox.showerror("Validation Error", "Student is already an Executive Committee member in another organization for this academic year and semester.")
+                        return
 
+                # Handle organization creation or selection
                 if org_selection == "Add New Organization":
                     org_type = new_org_type_entry.get().strip()
                     org_name = new_org_name_entry.get().strip()
@@ -199,35 +224,37 @@ class AddNewMember:
                     org_id = self.cursor.lastrowid
                 else:
                     org_id = int(org_selection.split(" - ")[0])
+                    # Update organization member counts
                     self.cursor.execute("UPDATE org SET total_members = total_members + 1 WHERE org_id = ?", (org_id,))
+                    if status == "active":
+                        self.cursor.execute("UPDATE org SET active_members = active_members + 1 WHERE org_id = ?", (org_id,))
                     self.conn.commit()
 
+                # Insert into member table
                 self.cursor.execute("INSERT INTO member VALUES (?, ?, ?, ?, ?, ?, ?)", (
                     int(sid), fname, minit, lname, suffix, gender, degprog
                 ))
                 self.conn.commit()
 
-                if role == "Executive Committee":
-                    self.cursor.execute("""
-                        SELECT * FROM serves WHERE org_id = ? AND ay = ? AND semester = ? AND committee = ?
-                    """, (org_id, ay, semester, committee))
-                    if self.cursor.fetchone():
-                        messagebox.showerror("Validation Error", f"{committee} already assigned for this org/year/sem.")
-                        return
+                committee_value = committee if role == "Executive Committee" else ""
 
-                    self.cursor.execute("""
-                        SELECT org_id FROM serves WHERE student_id = ? AND role = 'Executive Committee'
-                    """, (int(sid),))
-                    rows = self.cursor.fetchall()
-                    if rows and all(r[0] != org_id for r in rows):
-                        messagebox.showerror("Validation Error", "Student is already an Executive Committee member in another org.")
-                        return
-
-                    self.cursor.execute("""
-                        INSERT INTO serves (student_id, org_id, ay, semester, committee, batch, status, role, graduation_date)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """, (int(sid), org_id, ay, semester, committee, int(batch), status, role, grad_date))
-                    self.conn.commit()
+                self.cursor.execute("""
+                    INSERT INTO serves (
+                        student_id, org_id, ay, semester, committee,
+                        batch, status, role, graduation_date
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    int(sid),
+                    org_id,
+                    ay,
+                    semester,
+                    committee_value,
+                    int(batch),
+                    status,
+                    role,
+                    grad_date  # can be None or a real date, as before
+                ))
+                self.conn.commit()
 
                 messagebox.showinfo("Success", "Member added successfully!")
                 win.destroy()
@@ -236,4 +263,4 @@ class AddNewMember:
             except Exception as e:
                 messagebox.showerror("Error", f"Database error: {e}")
 
-        ttk.Button(win, text="Save", command=save).grid(row=row+4, column=0, columnspan=2, pady=15) 
+        ttk.Button(win, text="Save", command=save).grid(row=row+4, column=0, columnspan=2, pady=15)
