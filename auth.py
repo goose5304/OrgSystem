@@ -2,23 +2,11 @@ import tkinter as tk
 from tkinter import messagebox
 import json
 import os
-from trialpythondatabase import StudentOrgApp
+from main import StudentOrgApp
 
 def load_credentials():
     """Load credentials from a text file containing JSON data"""
     try:
-        # # check if credentials file exists
-        # if not os.path.exists("user.txt"):
-        #     # Create default credentials file if it doesn't exist
-        #     default_creds = {
-        #         "admin": "admin127",
-        #         "user1": "password123",
-        #         "student": "student456"
-        #     }
-        #     with open("user.txt", "w") as file:
-        #         json.dump(default_creds, file, indent=4)
-        #     print("Created default credentials.txt file")
-        
         # Load credentials from file
         with open("user.txt", "r") as file:
             credentials = json.load(file)
@@ -40,7 +28,7 @@ def authenticate():
     
     # Check if entered credentials match any in the file
     if entered_username in credentials and credentials[entered_username] == entered_password:
-        messagebox.showinfo("Login Success", f"Welcome, {entered_username}!")
+        messagebox.showinfo("Login Success", f"Welcome, {entered_password}!")
         root.destroy()
 
         app_root = tk.Tk()
@@ -48,14 +36,6 @@ def authenticate():
         app_root.mainloop()
     else:
         messagebox.showerror("Login Failed", "Invalid username or password")
-
-def open_main_app():
-    main_app = tk.Tk()
-    main_app.title("Main Application")
-    main_app.geometry("450x200")
-    
-    tk.Label(main_app, text="Welcome to the Main Application!").pack(pady=50)
-    main_app.mainloop()
 
 # GUI Setup
 root = tk.Tk()
