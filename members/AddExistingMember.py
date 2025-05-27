@@ -1,5 +1,6 @@
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog
+from datetime import datetime
 
 class AddExistingMember:
     def __init__(self, parent, conn, cursor):
@@ -11,10 +12,12 @@ class AddExistingMember:
     def show_add_existing_member(self):
         win = tk.Toplevel(self.parent.winfo_toplevel())
         win.title("Add Existing Member")
-        win.geometry("500x700")
+        win.geometry("500x750")
 
-        fields = ["Student ID", "First Name", "Middle Initial", "Last Name", "Suffix", "Gender", "Degree Program",
-                "Status", "Role", "Committee", "Academic Year", "Semester", "Batch", "Organization"]
+        fields = [
+            "Student ID", "First Name", "Middle Initial", "Last Name", "Suffix", "Gender", "Degree Program",
+            "Status", "Role", "Committee", "Academic Year", "Semester", "Batch", "Organization"
+        ]
 
         entries = {}
         gender_options = ["F", "M", "NA"]
@@ -23,11 +26,11 @@ class AddExistingMember:
         committee_options = ["President", "Vice President", "Secretary", "Treasurer", "PIO", "Auditor"]
         semester_options = ["1", "2"]
 
-        # Vars
         role_var = tk.StringVar()
         committee_var = tk.StringVar()
         semester_var = tk.StringVar()
         status_var = tk.StringVar()
+        org_var = tk.StringVar()
         grad_date_var = tk.StringVar()
 
         def get_org_options():
@@ -40,52 +43,73 @@ class AddExistingMember:
 
         org_options = get_org_options()
 
-        # Graduation Date UI (initially hidden)
-        grad_date_label = ttk.Label(win, text="Graduation Date (YYYY-MM-DD):")
-        grad_date_entry = ttk.Entry(win, textvariable=grad_date_var, state="disabled")
-        entries["Graduation Date"] = grad_date_entry
+        row = 0
+        for field in fields:
+            ttk.Label(win, text=f"{field}:").grid(row=row, column=0, sticky="w", padx=5, pady=3)
+            if field == "Gender":
+                entry = ttk.Combobox(win, values=gender_options, state="disabled")
+            elif field == "Status":
+                entry = ttk.Combobox(win, textvariable=status_var, values=status_options, state="disabled")
+            elif field == "Role":
+                entry = ttk.Combobox(win, textvariable=role_var, values=role_options, state="disabled")
+            elif field == "Committee":
+                entry = ttk.Combobox(win, textvariable=committee_var, values=committee_options, state="disabled")
+            elif field == "Semester":
+                entry = ttk.Combobox(win, textvariable=semester_var, values=semester_options, state="disabled")
+            elif field == "Organization":
+                entry = ttk.Combobox(win, textvariable=org_var, values=org_options, state="disabled")
+            elif field == "Student ID":
+                entry = ttk.Entry(win)
+                entries[field] = entry
+                entry.grid(row=row, column=1, padx=5, sticky="w")
+                search_btn = ttk.Button(win, text="Search", command=lambda: search_member())
+                search_btn.grid(row=row, column=2, padx=5)
+                row += 1
+                continue
+            else:
+                entry = ttk.Entry(win, state="disabled")
+            entry.grid(row=row, column=1, padx=5, pady=5, sticky="w")
+            entries[field] = entry
+            row += 1
+
+        # Graduation Date (shown only when status is 'alumni')
+        graduation_label = ttk.Label(win, text="Graduation Date (YYYY-MM-DD):")
+        graduation_entry = ttk.Entry(win, textvariable=grad_date_var)
+        entries["Graduation Date"] = graduation_entry
+
+        # Organization Type and Name (shown only when 'Add New Organization' is selected)
+        org_type_label = ttk.Label(win, text="Organization Type:")
+        org_type_entry = ttk.Entry(win)
+        org_name_label = ttk.Label(win, text="Organization Name:")
+        org_name_entry = ttk.Entry(win)
 
         def on_status_change(*args):
-            status = status_var.get()
-            if status == "alumni":
-                grad_date_label.grid(row=status_row + 1, column=0, sticky="w", padx=5, pady=3)
-                entries["Graduation Date"].grid(row=status_row + 1, column=1, padx=5, sticky="w")
-                entries["Graduation Date"].config(state="normal")
+            if status_var.get().lower() == "alumni":
+                graduation_label.grid(row=row, column=0, padx=5, pady=5, sticky="w")
+                graduation_entry.grid(row=row, column=1, padx=5, pady=5, sticky="w")
             else:
-                grad_date_label.grid_remove()
-                entries["Graduation Date"].grid_remove()
-                entries["Graduation Date"].config(state="disabled")
+                graduation_label.grid_remove()
+                graduation_entry.grid_remove()
                 grad_date_var.set("")
 
-        status_var.trace_add("write", on_status_change)
-
-        def on_role_change(*args):
-            role = role_var.get()
-            if role == "Executive Committee":
-                entries["Committee"].config(state="readonly")
+        def on_org_change(event):
+            selected = org_var.get()
+            if selected == "Add New Organization":
+                org_type_label.grid(row=row+1, column=0, padx=5, pady=5, sticky="w")
+                org_type_entry.grid(row=row+1, column=1, padx=5, pady=5, sticky="w")
+                org_name_label.grid(row=row+2, column=0, padx=5, pady=5, sticky="w")
+                org_name_entry.grid(row=row+2, column=1, padx=5, pady=5, sticky="w")
             else:
-                entries["Committee"].set("")
-                entries["Committee"].config(state="disabled")
+                org_type_label.grid_remove()
+                org_type_entry.grid_remove()
+                org_name_label.grid_remove()
+                org_name_entry.grid_remove()
 
-        role_var.trace_add("write", on_role_change)
-
-        def clear_all_fields():
-            for field, entry in entries.items():
-                if field == "Student ID":
-                    continue
-                entry.config(state="normal")
-                if isinstance(entry, ttk.Combobox):
-                    entry.set("")
-                else:
-                    entry.delete(0, tk.END)
-                entry.config(state="disabled")
-            grad_date_label.grid_remove()
-            entries["Graduation Date"].grid_remove()
-            grad_date_var.set("")
+        status_var.trace_add("write", on_status_change)
+        entries["Organization"].bind("<<ComboboxSelected>>", on_org_change)
 
         def search_member():
             sid = entries["Student ID"].get().strip()
-
             if not sid:
                 messagebox.showerror("Error", "Please enter a Student ID before searching.")
                 return
@@ -97,7 +121,6 @@ class AddExistingMember:
 
                 if result:
                     fname, minit, lname, suffix, gender, degprog = result
-
                     entries["First Name"].config(state="normal")
                     entries["First Name"].delete(0, tk.END)
                     entries["First Name"].insert(0, fname)
@@ -127,35 +150,19 @@ class AddExistingMember:
                     entries["Degree Program"].insert(0, degprog)
                     entries["Degree Program"].config(state="disabled")
 
-                    entries["Status"].config(state="readonly")
-                    status_var.set("")
-                    grad_date_label.grid_remove()
-                    entries["Graduation Date"].grid_remove()
-                    entries["Graduation Date"].config(state="disabled")
-                    grad_date_var.set("")
-
-                    entries["Role"].config(state="readonly")
-                    entries["Committee"].config(state="readonly")
-                    entries["Academic Year"].config(state="normal")
-                    entries["Semester"].config(state="readonly")
-                    entries["Batch"].config(state="normal")
-                    entries["Organization"].config(state="readonly")
+                    for field in ["Status", "Role", "Committee", "Academic Year", "Semester", "Batch", "Organization"]:
+                        entries[field].config(state="readonly" if isinstance(entries[field], ttk.Combobox) else "normal")
 
                     entries["Student ID"].config(state="disabled")
                     save_btn.config(state="normal")
-
                 else:
                     messagebox.showinfo("Not found", f"No member found with Student ID {sid}")
-                    clear_all_fields()
-
             except Exception as e:
                 messagebox.showerror("Database Error", f"An error occurred: {e}")
-                clear_all_fields()
 
         def save_member():
             try:
                 student_id = entries["Student ID"].get().strip()
-                org_entry = entries["Organization"].get().strip()
                 status = status_var.get().strip()
                 role = role_var.get().strip()
                 committee = committee_var.get().strip()
@@ -163,156 +170,104 @@ class AddExistingMember:
                 ay = entries["Academic Year"].get().strip()
                 batch = entries["Batch"].get().strip()
                 grad_date = grad_date_var.get().strip()
+                org_selection = org_var.get().strip()
 
-                # Basic validations
-                if not student_id:
-                    messagebox.showerror("Input Error", "Student ID is required.")
-                    return
-                
-                if not org_entry:
-                    messagebox.showerror("Input Error", "Please select or enter an organization.")
-                    return
-                
-                if not all([status, role, ay, semester, batch]):
-                    messagebox.showerror("Input Error", "Please fill out all required fields.")
-                    return
-                
-                if status == "alumni" and not grad_date:
-                    messagebox.showerror("Input Error", "Please provide graduation date for alumni.")
+                # Check Student ID exists (since this is Add Existing Member)
+                self.cursor.execute("SELECT student_id FROM member WHERE student_id = ?", (student_id,))
+                if not self.cursor.fetchone():
+                    messagebox.showerror("Validation Error", f"Student ID {student_id} does not exist.")
                     return
 
-                # Handle organization: either select existing or create new
-                if org_entry == "Add New Organization":
-                    new_org_name = simpledialog.askstring("New Organization", "Enter new organization name:")
-                    if not new_org_name:
-                        messagebox.showerror("Input Error", "Organization name cannot be empty.")
+                # Required fields validation
+                if not role:
+                    messagebox.showerror("Validation Error", "Role is required.")
+                    return
+
+                if not status:
+                    messagebox.showerror("Validation Error", "Status is required.")
+                    return
+
+                if not ay or not semester or not batch:
+                    messagebox.showerror("Validation Error", "Academic Year, Semester, and Batch are required.")
+                    return
+
+                if not batch.isdigit() or len(batch) != 4:
+                    messagebox.showerror("Validation Error", "Invalid Batch year.")
+                    return
+
+                if not org_selection:
+                    messagebox.showerror("Validation Error", "Organization is required.")
+                    return
+
+                # Graduation date validations if alumni
+                if status.lower() == "alumni":
+                    if not grad_date:
+                        messagebox.showerror("Validation Error", "Graduation date required for alumni status.")
                         return
-                    
-                    # Insert new org, default active_members=0, total_members=0
+                    try:
+                        grad_dt = datetime.strptime(grad_date, "%Y-%m-%d").date()
+                        today = datetime.today().date()
+                        if grad_dt > today:
+                            messagebox.showerror("Validation Error", "Graduation date cannot be in the future.")
+                            return
+                    except ValueError:
+                        messagebox.showerror("Validation Error", "Graduation date must be in YYYY-MM-DD format.")
+                        return
+
+                # Executive Committee validation
+                if role == "Executive Committee":
+                    if not committee:
+                        messagebox.showerror("Validation Error", "Committee position is required for Executive Committee role.")
+                        return
+
+                    if org_selection != "Add New Organization":
+                        temp_org_id = int(org_selection.split(" - ")[0])
+                        self.cursor.execute("""
+                            SELECT * FROM serves WHERE org_id = ? AND ay = ? AND semester = ? AND committee = ?
+                        """, (temp_org_id, ay, semester, committee))
+                        if self.cursor.fetchone():
+                            messagebox.showerror("Validation Error", f"{committee} position already assigned for this organization in {ay} semester {semester}.")
+                            return
+                else:
+                    committee = ""  # Clear committee if role is not Executive Committee
+
+                # Handle org insertion if "Add New Organization"
+                if org_selection == "Add New Organization":
+                    org_type = org_type_entry.get().strip()
+                    org_name = org_name_entry.get().strip()
+                    if not org_type or not org_name:
+                        messagebox.showerror("Validation Error", "Organization Type and Name are required for new organization.")
+                        return
+
                     self.cursor.execute(
-                        "INSERT INTO org (type, name, active_members, total_members) VALUES (%s, %s, %s, %s)",
-                        ("", new_org_name, 0, 0)
+                        "INSERT INTO org (type, name, active_members, total_members) VALUES (?, ?, 0, 0)",
+                        (org_type, org_name)
                     )
                     self.conn.commit()
                     org_id = self.cursor.lastrowid
                 else:
-                    # Extract org_id from selected option "id - name"
-                    org_id = org_entry.split(" - ")[0]
-
-                # Check duplicate membership in serves for this student/org/ay/semester
-                self.cursor.execute(
-                    "SELECT * FROM serves WHERE student_id = %s AND org_id = %s AND ay = %s AND semester = %s",
-                    (student_id, org_id, ay, semester)
-                )
-                if self.cursor.fetchone():
-                    messagebox.showerror(
-                        "Duplicate Entry",
-                        "Member already serves in this organization for the specified academic year and semester."
-                    )
-                    return
-
-                # Check fee duplication (if you want, optional)
-                self.cursor.execute(
-                    "SELECT * FROM fee WHERE student_id = %s AND org_id = %s AND sem = %s",
-                    (student_id, org_id, semester)
-                )
-                if self.cursor.fetchone():
-                    # Just a warning? You can skip this check if fee is handled elsewhere
-                    pass
-
-                # If Executive Committee, validate committee and uniqueness constraints
-                if role == "Executive Committee":
-                    if not committee:
-                        messagebox.showerror("Input Error", "Please select a committee role for Executive Committee member.")
-                        return
-                    
-                    # Check if student is already an exec in any org in the same ay/semester
-                    self.cursor.execute(
-                        "SELECT * FROM serves WHERE student_id = %s AND ay = %s AND semester = %s AND role = 'Executive Committee'",
-                        (student_id, ay, semester)
-                    )
-                    if self.cursor.fetchone():
-                        messagebox.showerror(
-                            "Role Conflict",
-                            "This student is already an executive member in another organization for the same academic year and semester."
-                        )
-                        return
-                    
-                    # Check if committee role is already taken in this org/ay/semester
-                    self.cursor.execute(
-                        "SELECT * FROM serves WHERE org_id = %s AND ay = %s AND semester = %s AND committee = %s",
-                        (org_id, ay, semester, committee)
-                    )
-                    if self.cursor.fetchone():
-                        messagebox.showerror(
-                            "Duplicate Role",
-                            f"The {committee} role is already assigned in this organization for the specified term."
-                        )
-                        return
-                else:
-                    # For non-executive roles, committee should be empty string (not NULL)
-                    committee = ""
+                    org_id = int(org_selection.split(" - ")[0])
 
                 # Insert into serves table
                 self.cursor.execute(
-                    """
-                    INSERT INTO serves 
-                    (student_id, org_id, ay, semester, committee, batch, status, role, graduation_date) 
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    """,
-                    (student_id, org_id, ay, semester, committee,
-                    batch, status, role, grad_date if status == "alumni" else None)
+                    "INSERT INTO serves (student_id, org_id, ay, semester, committee, batch, status, role, graduation_date) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (student_id, org_id, ay, semester, committee, batch, status, role, grad_date if status.lower() == "alumni" else None)
                 )
 
-                # Optionally update org member counts (increment total_members, active_members if status=="active")
-                self.cursor.execute(
-                    "UPDATE org SET total_members = total_members + 1 WHERE org_id = %s",
-                    (org_id,)
-                )
-                if status == "active":
-                    self.cursor.execute(
-                        "UPDATE org SET active_members = active_members + 1 WHERE org_id = %s",
-                        (org_id,)
-                    )
+                # Update organization member counts
+                self.cursor.execute("UPDATE org SET total_members = total_members + 1 WHERE org_id = ?", (org_id,))
+                if status.lower() == "active":
+                    self.cursor.execute("UPDATE org SET active_members = active_members + 1 WHERE org_id = ?", (org_id,))
 
                 self.conn.commit()
-                messagebox.showinfo("Success", "Existing member successfully added to the organization.")
+                messagebox.showinfo("Success", "Member successfully added.")
                 win.destroy()
 
             except Exception as e:
                 self.conn.rollback()
-                messagebox.showerror("Database Error", f"An error occurred while saving: {e}")
+                messagebox.showerror("Error", f"Failed to save: {e}")
 
-
-        row = 0
-        for field in fields:
-            ttk.Label(win, text=f"{field}:").grid(row=row, column=0, sticky="w", padx=5, pady=3)
-            if field == "Gender":
-                entry = ttk.Combobox(win, values=gender_options, state="disabled")
-            elif field == "Status":
-                entry = ttk.Combobox(win, textvariable=status_var, values=status_options, state="disabled")
-                status_row = row
-            elif field == "Role":
-                entry = ttk.Combobox(win, textvariable=role_var, values=role_options, state="disabled")
-            elif field == "Committee":
-                entry = ttk.Combobox(win, textvariable=committee_var, values=committee_options, state="disabled")
-            elif field == "Semester":
-                entry = ttk.Combobox(win, textvariable=semester_var, values=semester_options, state="disabled")
-            elif field == "Organization":
-                entry = ttk.Combobox(win, values=org_options, state="disabled")
-            elif field == "Student ID":
-                entry = ttk.Entry(win)
-                entries[field] = entry
-                entry.grid(row=row, column=1, padx=5, sticky="w")
-                search_btn = ttk.Button(win, text="Search", command=search_member)
-                search_btn.grid(row=row, column=2, padx=5)
-                row += 1
-                continue
-            else:
-                entry = ttk.Entry(win, state="disabled")
-            entry.grid(row=row, column=1, padx=5, sticky="w")
-            entries[field] = entry
-            row += 1
 
         save_btn = ttk.Button(win, text="Save", command=save_member, state="disabled")
-        save_btn.grid(row=row + 1, column=0, columnspan=2, pady=10) 
+        save_btn.grid(row=row + 3, column=0, columnspan=2, pady=10)

@@ -173,7 +173,7 @@ class AddNewMember:
                         grad_dt = datetime.datetime.strptime(grad_date, "%Y-%m-%d").date()
                         today = datetime.date.today()
                         if grad_dt > today:
-                            messagebox.showerror("Validation Error", "Graduation date cannot be in the future.")
+                            messagebox.showerror("Validation Error", "Graduation date is invalid.")
                             return
                     except ValueError:
                         messagebox.showerror("Validation Error", "Graduation date must be in YYYY-MM-DD format.")
