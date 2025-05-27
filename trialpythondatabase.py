@@ -873,10 +873,16 @@ class StudentOrgApp:
         ttk.Button(win, text="Load Member", command=load_orgs).grid(row=1, column=0, columnspan=2, pady=5)
 
 
+# def main():
+#     root = tk.Tk()
+#     app = StudentOrgApp(root)
+#     root.mainloop()
+
+# if __name__ == "__main__":
+#     main()
+
 def main():
     root = tk.Tk()
     app = StudentOrgApp(root)
     root.mainloop()
 
-if __name__ == "__main__":
-    main()
