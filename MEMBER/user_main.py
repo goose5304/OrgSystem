@@ -3,8 +3,8 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 import mariadb
 
-# from profile_tab import create_profile_tab
-# from fees_tab import create_fees_tab
+from MEMBER.profile_tab import create_profile_tab
+from MEMBER.fees_tab import create_fees_tab
 
 class memberPOV:
     def __init__(self, root, username):
@@ -26,20 +26,20 @@ class memberPOV:
             sys.exit(1)
 
         try:
-            self.cursor.execute("SELECT full_name, email, contact_number FROM users WHERE username = ?", (self.username,))
+            self.cursor.execute("SELECT student_id, fname, minit, lname, suffix, gender, degprog FROM member WHERE student_id = ?", (self.username,))
             result = self.cursor.fetchone()
             if result:
-                self.full_name, self.email, self.contact_number = result
+                self.student_id, self.fname, self.minit, self.lname, self.suffix, self.gender, self.degprog = result
             else:
                 messagebox.showerror("Error", "User not found in database.")
-                self.full_name = self.email = self.contact_number = "N/A"
+                self.student_id = self.fname =  self.minit = self.lname = self.suffix = self.gender = self.degprog = "N/A"
         except mariadb.Error as e:
             messagebox.showerror("Query Error", f"Error retrieving user details: {e}")
-            self.full_name = self.email = self.contact_number = "N/A"
+            self.student_id = self.fname =  self.minit = self.lname = self.suffix = self.gender = self.degprog = "N/A"
 
         self.member_notebook = ttk.Notebook(self.root)
         self.member_notebook.pack(expand=1, fill="both")
 
         # Tabs
-        # create_profile_tab(self.member_notebook, self.full_name, self.email, self.contact_number)
-        # create_fees_tab(self.member_notebook)
+        create_profile_tab(self.member_notebook, self.student_id, self.fname, self.minit, self.lname, self.suffix, self.gender, self.degprog)
+        create_fees_tab(self.member_notebook)

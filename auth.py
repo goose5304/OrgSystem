@@ -103,7 +103,7 @@ def authenticate():
 
         # subject to change, will be member's POV
         app_root = tk.Tk() 
-        app = memberPOV(app_root) 
+        app = memberPOV(app_root, username = entered_username) 
         app_root.mainloop() 
 
     elif entered_username == "admin" and entered_password == "admin127":
