@@ -2,8 +2,8 @@ import tkinter as tk
 from tkinter import messagebox 
 import json 
 import os 
-from admin_main import StudentOrgApp 
-from user_main import memberPOV
+from ADMIN.admin_main import StudentOrgApp 
+from MEMBER.user_main import memberPOV
 import mariadb 
 
 # GENERATING USER.TXT 
@@ -125,7 +125,7 @@ def authenticate():
             root.destroy() 
             
             app_root = tk.Tk() 
-            app = StudentOrgApp(app_root) 
+            app = memberPOV(app_root, username = entered_password) 
             app_root.mainloop()
         else:
             print(f"Login still failed after reset. Available usernames: {list(credentials.keys()) if credentials else 'None'}")
