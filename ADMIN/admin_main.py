@@ -3,9 +3,8 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 import mariadb
 import datetime
-from members.tab import MembersTab
-from payments.tab import PaymentsTab
-from reports.tab import ReportsTab
+from ADMIN.members.tab import MembersTab
+from ADMIN.payments.tab import PaymentsTab
 
 class StudentOrgApp:
     def __init__(self, root):
@@ -30,16 +29,18 @@ class StudentOrgApp:
 
         self.member_notebook = ttk.Notebook(self.root)
         self.member_notebook.grid(row=0, column=0, sticky="nsew")
+
+        # Create tabs
         self.members_tab = ttk.Frame(self.member_notebook)
-        self.member_notebook.add(self.members_tab, text="Members")
         self.payments_tab = ttk.Frame(self.member_notebook)
+
+        # Add tabs to notebook
+        self.member_notebook.add(self.members_tab, text="Members")
         self.member_notebook.add(self.payments_tab, text="Fees and Payments")
-        self.reports_tab = ttk.Frame(self.member_notebook)
-        self.member_notebook.add(self.reports_tab, text="Reports")
+
+        # Initialize tab logic
         self.members_logic = MembersTab(self.members_tab, self.conn, self.cursor)
         self.payments_logic = PaymentsTab(self.payments_tab, self.conn, self.cursor)
-        self.reports_logic = ReportsTab(self.reports_tab, self.conn, self.cursor)
-        
 
 def main():
     root = tk.Tk()
