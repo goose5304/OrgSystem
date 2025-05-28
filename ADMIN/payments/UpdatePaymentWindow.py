@@ -110,7 +110,9 @@ class UpdatePaymentWindow:
 
         try:
             self.cursor.execute("""
-                SELECT f.*, o.name 
+                SELECT f.bill_num, f.student_id, f.org_id, f.sem, f.transaction_date,
+                       f.due_date, f.date_of_payment, f.status, f.amount, f.purpose,
+                       f.ay, o.name 
                 FROM fee f
                 JOIN org o ON f.org_id = o.org_id
                 WHERE f.bill_num = ?

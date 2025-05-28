@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS fee (
     date_of_payment DATE,
     status VARCHAR(6) NOT NULL,
     amount DECIMAL(10,2) NOT NULL,
-    purpose VARCHAR(15) NOT NULL,
+    purpose VARCHAR(20) NOT NULL,
     CONSTRAINT fee_org_org_id FOREIGN KEY(org_id) REFERENCES org(org_id),
     CONSTRAINT fee_member_student_id FOREIGN KEY(student_id) REFERENCES member(student_id)
 );
