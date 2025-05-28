@@ -3,12 +3,14 @@ from tkinter import ttk, messagebox
 import datetime
 
 class PaymentSummaryWindow:
+    # Initialize window with database connection
     def __init__(self, parent, conn, cursor):
         self.win = tk.Toplevel(parent)
         self.conn = conn
         self.cursor = cursor
         self._init_ui()
 
+    # Get organizations for dropdown menu
     def get_org_options(self):
         try:
             self.cursor.execute("""
@@ -20,7 +22,9 @@ class PaymentSummaryWindow:
         except Exception:
             return []
 
+    # Setup main window and notebook tabs
     def _init_ui(self):
+        # Window configuration
         self.win.title("Payment Summary")
         self.win.geometry("800x600")
 
@@ -32,27 +36,31 @@ class PaymentSummaryWindow:
         self.total_fees_frame = ttk.Frame(self.notebook)
         self.highest_debt_frame = ttk.Frame(self.notebook)
 
+        # Add tabs to notebook
         self.notebook.add(self.total_fees_frame, text="Total Fees Summary")
         self.notebook.add(self.highest_debt_frame, text="Highest Debt Members")
 
+        # Initialize both tabs
         self._init_total_fees_section()
         self._init_highest_debt_section()
 
+    # Setup total fees tab
     def _init_total_fees_section(self):
-        # Filter frame
+        # Filter frame setup
         filter_frame = ttk.LabelFrame(self.total_fees_frame, text="Filters", padding="10")
         filter_frame.pack(fill='x', padx=5, pady=5)
 
-        # Organization selection
+        # Organization dropdown
         ttk.Label(filter_frame, text="Organization:").grid(row=0, column=0, padx=5, pady=5)
         self.total_org_combo = ttk.Combobox(filter_frame, values=self.get_org_options(), state="readonly")
         self.total_org_combo.grid(row=0, column=1, padx=5, pady=5)
 
-        # As of date
+        # Date input
         ttk.Label(filter_frame, text="As of Date (YYYY-MM-DD):").grid(row=0, column=2, padx=5, pady=5)
         self.date_entry = ttk.Entry(filter_frame)
         self.date_entry.grid(row=0, column=3, padx=5, pady=5)
 
+        # View button
         ttk.Button(filter_frame, text="View Summary", 
                   command=self._view_total_summary).grid(row=0, column=4, padx=20, pady=5)
 
@@ -60,45 +68,50 @@ class PaymentSummaryWindow:
         self.total_results_frame = ttk.LabelFrame(self.total_fees_frame, text="Summary", padding="10")
         self.total_results_frame.pack(fill='both', expand=True, padx=5, pady=5)
 
+    # Setup highest debt tab
     def _init_highest_debt_section(self):
-        # Filter frame
+        # Filter frame setup
         filter_frame = ttk.LabelFrame(self.highest_debt_frame, text="Filters", padding="10")
         filter_frame.pack(fill='x', padx=5, pady=5)
 
-        # Organization selection
+        # Organization dropdown
         ttk.Label(filter_frame, text="Organization:").grid(row=0, column=0, padx=5, pady=5)
         self.debt_org_combo = ttk.Combobox(filter_frame, values=self.get_org_options(), state="readonly")
         self.debt_org_combo.grid(row=0, column=1, padx=5, pady=5)
 
-        # Academic Year frame
+        # Academic Year input
         ttk.Label(filter_frame, text="Academic Year:").grid(row=0, column=2, padx=5, pady=5)
         ay_frame = ttk.Frame(filter_frame)
         ay_frame.grid(row=0, column=3, padx=5, pady=5)
         
+        # Year entry boxes
         self.year1 = ttk.Entry(ay_frame, width=4)
         self.year1.grid(row=0, column=0)
         ttk.Label(ay_frame, text="-").grid(row=0, column=1, padx=2)
         self.year2 = ttk.Entry(ay_frame, width=4)
         self.year2.grid(row=0, column=2)
 
-        # Semester selection
+        # Semester dropdown
         ttk.Label(filter_frame, text="Semester:").grid(row=0, column=4, padx=5, pady=5)
         self.sem_combo = ttk.Combobox(filter_frame, values=["1", "2"], state="readonly")
         self.sem_combo.grid(row=0, column=5, padx=5, pady=5)
 
+        # View button
         ttk.Button(filter_frame, text="View Top Debtors", 
                   command=self._view_highest_debt).grid(row=0, column=6, padx=20, pady=5)
 
-        # Create Treeview for results
-        self.debt_tree = ttk.Treeview(self.highest_debt_frame, columns=(
-            "Student ID", "Name", "Total Debt"), show="headings")
+        # Results treeview
+        self.debt_tree = ttk.Treeview(self.highest_debt_frame, 
+            columns=("Student ID", "Name", "Total Debt"), show="headings")
         
+        # Configure columns
         for col in self.debt_tree["columns"]:
             self.debt_tree.heading(col, text=col)
             self.debt_tree.column(col, width=100)
 
         self.debt_tree.pack(fill='both', expand=True, padx=5, pady=5)
 
+    # Handle total fees summary display
     def _view_total_summary(self):
         org_selection = self.total_org_combo.get()
         as_of_date = self.date_entry.get().strip()
@@ -151,6 +164,7 @@ class PaymentSummaryWindow:
         except Exception as e:
             messagebox.showerror("Error", f"Failed to fetch summary: {e}")
 
+    # Handle highest debt display
     def _view_highest_debt(self):
         org_selection = self.debt_org_combo.get()
         year1_val = self.year1.get().strip()

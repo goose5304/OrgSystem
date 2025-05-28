@@ -144,5 +144,6 @@ DELIMITER ;
 -- LEFT JOIN org o ON s.org_id = o.org_id
 -- GROUP BY o.name;
 
+
 -- Reference/s used:
 -- https://stackoverflow.com/questions/217945/can-i-have-multiple-primary-keys-in-a-single-table

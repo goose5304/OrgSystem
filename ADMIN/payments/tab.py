@@ -15,6 +15,7 @@ class PaymentsTab:
         self._init_ui()
         self.refresh_data()
 
+    # Sets up UI components
     def _init_ui(self):
         self.frame = ttk.Frame(self.parent)
         self.frame.grid(row=0, column=0, sticky="nsew")
@@ -38,7 +39,7 @@ class PaymentsTab:
         self.fees_frame.columnconfigure(1, weight=1)
         self.fees_frame.rowconfigure(1, weight=1)
 
-        # Add CRUD buttons (left side)
+        # Add add, update, delete buttons (left side)
         ttk.Button(left_button_frame, text="Add Payment", 
                   command=self.show_add_payment).grid(row=0, column=0, padx=5, pady=5)
         ttk.Button(left_button_frame, text="Update Payment", 
