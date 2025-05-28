@@ -230,7 +230,8 @@ class EditMember:
             status = self.widgets["Status"].get()
             role = self.widgets["Role"].get()
             committee = self.widgets["Committee"].get()
-            grad_date = self.widgets["Graduation Date"].get().strip()
+            raw_grad_date = self.widgets["Graduation Date"].get().strip()
+            grad_date = raw_grad_date if raw_grad_date else None
 
             if status == "alumni":
                 if not grad_date:
