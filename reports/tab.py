@@ -6,168 +6,219 @@ from .active_reports import run_active_report
 from datetime import datetime
 
 class ReportsTab:
-    """
-    Main ReportsTab UI. Adds three sections (Member, Alumni, Active) as sub-tabs.
-    Each section has its own filters, run button, and Treeview for results.
-    """
     def __init__(self, parent, conn, cursor):
         self.parent = parent
         self.conn = conn
         self.cursor = cursor
 
-        # Create a notebook for the three report sections
         self.notebook = ttk.Notebook(parent)
-        self.notebook.pack(fill='both', expand=True)
+        self.notebook.pack(fill="both", expand=True)
 
-        # --- Member Reports Tab ---
+        # Create frames for each report type
         self.member_frame = ttk.Frame(self.notebook)
-        self.notebook.add(self.member_frame, text="Member Reports")
-        self._build_member_tab(self.member_frame)
-
-        # --- Alumni Reports Tab ---
         self.alumni_frame = ttk.Frame(self.notebook)
-        self.notebook.add(self.alumni_frame, text="Alumni Reports")
-        self._build_alumni_tab(self.alumni_frame)
-
-        # --- Active Reports Tab ---
         self.active_frame = ttk.Frame(self.notebook)
+
+        self.notebook.add(self.member_frame, text="Member Reports")
+        self.notebook.add(self.alumni_frame, text="Alumni Reports")
         self.notebook.add(self.active_frame, text="Active Reports")
+
+        # Build each tab
+        self._build_member_tab(self.member_frame)
+        self._build_alumni_tab(self.alumni_frame)
         self._build_active_tab(self.active_frame)
 
     def _get_orgs(self):
-        """Fetch all organizations for dropdowns."""
-        self.cursor.execute("SELECT org_id, name FROM org ORDER BY name")
+        """Fetch all organizations ordered by org_id ascending."""
+        self.cursor.execute("SELECT org_id, name FROM org ORDER BY org_id")
         return self.cursor.fetchall()
 
-    # --- Member Reports Section ---
+    def _get_selected_org_id(self, combobox):
+        """Parse out org_id from combobox value 'Org Name (ID 3)' or default 0."""
+        val = combobox.get()
+        if val.startswith("All Organization"):
+            return 0
+        if "(ID " in val:
+            return int(val.split("(ID ")[1].split(")")[0])
+        return 0
+
+    def _get_unique_values(self, table, column):
+        """Fetch distinct, non-null values for a given column."""
+        self.cursor.execute(f"SELECT DISTINCT {column} FROM {table} WHERE {column} IS NOT NULL ORDER BY {column}")
+        return [row[0] for row in self.cursor.fetchall()]
+
+    def _populate_tree(self, tree, columns, rows):
+        """Clear then populate a Treeview with given columns and rows."""
+        tree.delete(*tree.get_children())
+        tree["columns"] = columns
+        for col in columns:
+            tree.heading(col, text=col)
+            tree.column(col, width=120, anchor="center")
+        for row in rows:
+            tree.insert("", "end", values=row)
+
+    # --- Member Reports ---
     def _build_member_tab(self, frame):
         orgs = self._get_orgs()
-        ttk.Label(frame, text="Organization:").grid(row=0, column=0, sticky='w')
-        self.member_org_var = tk.IntVar(value=orgs[0][0] if orgs else 0)
-        self.member_org_cb = ttk.Combobox(frame, values=[f"{o[1]} (ID {o[0]})" for o in orgs], state="readonly")
-        self.member_org_cb.grid(row=0, column=1, sticky='w')
-        if orgs:
-            self.member_org_cb.current(0)
-        # Other filters
-        ttk.Label(frame, text="Academic Year:").grid(row=1, column=0, sticky='w')
-        self.member_ay = tk.StringVar()
-        ttk.Entry(frame, textvariable=self.member_ay).grid(row=1, column=1, sticky='w')
-        ttk.Label(frame, text="Status:").grid(row=2, column=0, sticky='w')
-        self.member_status = tk.StringVar()
-        ttk.Entry(frame, textvariable=self.member_status).grid(row=2, column=1, sticky='w')
-        ttk.Label(frame, text="Role Type:").grid(row=3, column=0, sticky='w')
-        self.member_role_type = tk.StringVar()
-        ttk.Combobox(frame, textvariable=self.member_role_type, values=["Executive", "Member", "All"], state="readonly").grid(row=3, column=1, sticky='w')
-        ttk.Label(frame, text="Committee:").grid(row=4, column=0, sticky='w')
-        self.member_committee = tk.StringVar()
-        ttk.Entry(frame, textvariable=self.member_committee).grid(row=4, column=1, sticky='w')
-        ttk.Label(frame, text="Degree Program:").grid(row=5, column=0, sticky='w')
-        self.member_degprog = tk.StringVar()
-        ttk.Entry(frame, textvariable=self.member_degprog).grid(row=5, column=1, sticky='w')
-        ttk.Label(frame, text="Batch:").grid(row=6, column=0, sticky='w')
-        self.member_batch = tk.StringVar()
-        ttk.Entry(frame, textvariable=self.member_batch).grid(row=6, column=1, sticky='w')
-        ttk.Label(frame, text="Sort Order:").grid(row=7, column=0, sticky='w')
-        self.member_sort_order = tk.StringVar(value="desc")
-        ttk.Combobox(frame, textvariable=self.member_sort_order, values=["asc", "desc"], state="readonly").grid(row=7, column=1, sticky='w')
-        ttk.Button(frame, text="Run", command=self._run_member_report).grid(row=8, column=0, columnspan=2, pady=5)
-        # Treeview
-        self.member_tree = ttk.Treeview(frame, show="headings")
-        self.member_tree.grid(row=9, column=0, columnspan=2, sticky='nsew')
-        frame.rowconfigure(9, weight=1)
+        years = self._get_unique_values("serves", "ay")
+        degree_programs = self._get_unique_values("member", "degprog")
+        batches = self._get_unique_values("serves", "batch")
+
+        # Organization dropdown
+        ttk.Label(frame, text="Organization:").grid(row=0, column=0, sticky="w", padx=5, pady=3)
+        org_options = ["All Organization"] + [f"{o[1]} (ID {o[0]})" for o in orgs]
+        self.member_org_cb = ttk.Combobox(frame, values=org_options, state="readonly", width=30)
+        self.member_org_cb.grid(row=0, column=1, sticky="w", padx=5, pady=3)
+        self.member_org_cb.current(0)
+
+        # Prepare filter variables
+        self.member_ay          = tk.StringVar()
+        self.member_status      = tk.StringVar()
+        self.member_role_type   = tk.StringVar()
+        self.member_committee   = tk.StringVar()
+        self.member_degprog     = tk.StringVar()
+        self.member_batch       = tk.StringVar()
+        self.member_gender      = tk.StringVar()
+        self.member_sort_order  = tk.StringVar(value="Date: current to past")
+
+        # Define filters: label, var, choices
+        filters = [
+            ("Academic Year:",    self.member_ay,        ["All Acad Year"] + years),
+            ("Status:",           self.member_status,    ["All Status","active","inactive","expelled","suspended","alumni"]),
+            ("Role Type:",        self.member_role_type, ["All Roles","Executive","Member"]),
+            ("Committee:",        self.member_committee, ["All Committee","President","Vice President","Secretary","Treasurer","PIO","Auditor"]),
+            ("Degree Program:",   self.member_degprog,   ["All Degree Program"] + degree_programs),
+            ("Batch:",            self.member_batch,     ["All Batches"] + [str(b) for b in batches]),
+            ("Gender:",           self.member_gender,    ["All Gender","F","M","NA"]),
+            ("Sort Order:",       self.member_sort_order,["Date: current to past","Date: past to current"]),
+        ]
+
+        # Render filters
+        for i, (label, var, choices) in enumerate(filters, start=1):
+            ttk.Label(frame, text=label).grid(row=i, column=0, sticky="w", padx=5, pady=2)
+            cb = ttk.Combobox(frame, textvariable=var, values=choices, state="readonly", width=30)
+            cb.grid(row=i, column=1, sticky="w", padx=5, pady=2)
+            cb.current(0)
+
+        # Run button
+        btn_row = len(filters) + 1
+        ttk.Button(frame, text="Run Report", command=self._run_member_report)\
+            .grid(row=btn_row, column=0, columnspan=2, pady=10)
+
+        # Results tree
+        tree_row = btn_row + 1
+        cols = ["Student ID","First Name","Middle Initial","Last Name","Suffix",
+                "Gender","Degree Program","Role","Status","Committee",
+                "Batch","Academic Year","Semester"]
+        self.member_tree = ttk.Treeview(frame, columns=cols, show="headings", height=15)
+        for c in cols:
+            self.member_tree.heading(c, text=c)
+            self.member_tree.column(c, width=100, anchor="center")
+        self.member_tree.grid(row=tree_row, column=0, columnspan=2, sticky="nsew", padx=5, pady=5)
+        frame.rowconfigure(tree_row, weight=1)
         frame.columnconfigure(1, weight=1)
 
     def _run_member_report(self):
         try:
-            org_id = self._get_selected_org_id(self.member_org_cb)
+            org_id    = self._get_selected_org_id(self.member_org_cb)
+            ay        = "" if self.member_ay.get()=="All Acad Year" else self.member_ay.get()
+            status    = "" if self.member_status.get()=="All Status" else self.member_status.get()
+            role      = "" if self.member_role_type.get()=="All Roles" else self.member_role_type.get()
+            committee = "" if self.member_committee.get()=="All Committee" else self.member_committee.get()
+            degprog   = "" if self.member_degprog.get()=="All Degree Program" else self.member_degprog.get()
+            batch     = 0  if self.member_batch.get()=="All Batches" else int(self.member_batch.get())
+            gender    = "" if self.member_gender.get()=="All Gender" else self.member_gender.get()
+            sort_order = "desc" if self.member_sort_order.get()=="Date: current to past" else "asc"
+
             rows = run_member_report(
                 self.cursor,
-                org_id,
-                self.member_ay.get(),
-                self.member_status.get(),
-                self.member_role_type.get(),
-                self.member_committee.get(),
-                self.member_degprog.get(),
-                self.member_batch.get(),
-                self.member_sort_order.get()
+                org_id, ay, status, role,
+                committee, degprog, batch,
+                gender, sort_order
             )
-            columns = ["student_id", "fname", "lname", "role", "status", "committee", "gender", "degprog", "batch", "ay", "semester"]
-            self._populate_tree(self.member_tree, columns, rows)
-        except Exception as e:
-            messagebox.showerror("Error", str(e))
 
-    # --- Alumni Reports Section ---
+            columns = ["Student ID","First Name","Middle Initial","Last Name","Suffix",
+                       "Gender","Degree Program","Role","Status","Committee",
+                       "Batch","Academic Year","Semester"]
+            self._populate_tree(self.member_tree, columns, rows)
+
+        except Exception as e:
+            messagebox.showerror("Member Report Error", str(e))
+
+    # --- Alumni Reports ---
     def _build_alumni_tab(self, frame):
         orgs = self._get_orgs()
-        ttk.Label(frame, text="Organization:").grid(row=0, column=0, sticky='w')
-        self.alumni_org_cb = ttk.Combobox(frame, values=[f"{o[1]} (ID {o[0]})" for o in orgs], state="readonly")
-        self.alumni_org_cb.grid(row=0, column=1, sticky='w')
-        if orgs:
-            self.alumni_org_cb.current(0)
-        ttk.Label(frame, text="As of Date (YYYY-MM-DD):").grid(row=1, column=0, sticky='w')
+        ttk.Label(frame, text="Organization:").grid(row=0, column=0, sticky="w", padx=5, pady=3)
+        alumni_org_opts = ["All Organization"] + [f"{o[1]} (ID {o[0]})" for o in orgs]
+        self.alumni_org_cb = ttk.Combobox(frame, values=alumni_org_opts, state="readonly", width=30)
+        self.alumni_org_cb.grid(row=0, column=1, sticky="w", padx=5, pady=3)
+        self.alumni_org_cb.current(0)
+
         self.alumni_date = tk.StringVar()
-        ttk.Entry(frame, textvariable=self.alumni_date).grid(row=1, column=1, sticky='w')
-        ttk.Button(frame, text="Run", command=self._run_alumni_report).grid(row=2, column=0, columnspan=2, pady=5)
-        self.alumni_tree = ttk.Treeview(frame, show="headings")
-        self.alumni_tree.grid(row=3, column=0, columnspan=2, sticky='nsew')
-        frame.rowconfigure(3, weight=1)
+        ttk.Label(frame, text="As of Date (YYYY-MM-DD):").grid(row=1, column=0, sticky="w", padx=5, pady=3)
+        ttk.Entry(frame, textvariable=self.alumni_date, width=30).grid(row=1, column=1, sticky="w", padx=5, pady=3)
+
+        ttk.Button(frame, text="Run Report", command=self._run_alumni_report)\
+            .grid(row=2, column=0, columnspan=2, pady=10)
+
+        alum_row = 3
+        cols = ["student_id","fname","lname","ay","semester","batch","graduation_date"]
+        self.alumni_tree = ttk.Treeview(frame, columns=cols, show="headings", height=15)
+        for c in cols:
+            self.alumni_tree.heading(c, text=c)
+            self.alumni_tree.column(c, width=120, anchor="center")
+        self.alumni_tree.grid(row=alum_row, column=0, columnspan=2, sticky="nsew", padx=5, pady=5)
+        frame.rowconfigure(alum_row, weight=1)
         frame.columnconfigure(1, weight=1)
 
     def _run_alumni_report(self):
         try:
-            org_id = self._get_selected_org_id(self.alumni_org_cb)
-            as_of_date = self.alumni_date.get()
-            # Validate date
+            org_id     = self._get_selected_org_id(self.alumni_org_cb)
+            as_of_date = self.alumni_date.get().strip()
             if as_of_date:
+                # validate format
                 datetime.strptime(as_of_date, "%Y-%m-%d")
-            rows = run_alumni_report(self.cursor, org_id, as_of_date)
-            columns = ["student_id", "fname", "lname", "ay", "semester", "batch", "graduation_date"]
-            self._populate_tree(self.alumni_tree, columns, rows)
-        except Exception as e:
-            messagebox.showerror("Error", str(e))
 
-    # --- Active Reports Section ---
+            rows = run_alumni_report(self.cursor, org_id, as_of_date)
+            cols = ["student_id","fname","lname","ay","semester","batch","graduation_date"]
+            self._populate_tree(self.alumni_tree, cols, rows)
+
+        except Exception as e:
+            messagebox.showerror("Alumni Report Error", str(e))
+
+    # --- Active Reports ---
     def _build_active_tab(self, frame):
         orgs = self._get_orgs()
-        ttk.Label(frame, text="Organization:").grid(row=0, column=0, sticky='w')
-        self.active_org_cb = ttk.Combobox(frame, values=[f"{o[1]} (ID {o[0]})" for o in orgs], state="readonly")
-        self.active_org_cb.grid(row=0, column=1, sticky='w')
-        if orgs:
-            self.active_org_cb.current(0)
-        ttk.Label(frame, text="# of Semesters:").grid(row=1, column=0, sticky='w')
+        ttk.Label(frame, text="Organization:").grid(row=0, column=0, sticky="w", padx=5, pady=3)
+        active_org_opts = ["All Organization"] + [f"{o[1]} (ID {o[0]})" for o in orgs]
+        self.active_org_cb = ttk.Combobox(frame, values=active_org_opts, state="readonly", width=30)
+        self.active_org_cb.grid(row=0, column=1, sticky="w", padx=5, pady=3)
+        self.active_org_cb.current(0)
+
         self.active_nsem = tk.StringVar()
-        ttk.Entry(frame, textvariable=self.active_nsem).grid(row=1, column=1, sticky='w')
-        ttk.Button(frame, text="Run", command=self._run_active_report).grid(row=2, column=0, columnspan=2, pady=5)
-        self.active_tree = ttk.Treeview(frame, show="headings")
-        self.active_tree.grid(row=3, column=0, columnspan=2, sticky='nsew')
-        frame.rowconfigure(3, weight=1)
+        ttk.Label(frame, text="# of Semesters:").grid(row=1, column=0, sticky="w", padx=5, pady=3)
+        ttk.Entry(frame, textvariable=self.active_nsem, width=10).grid(row=1, column=1, sticky="w", padx=5, pady=3)
+
+        ttk.Button(frame, text="Run Report", command=self._run_active_report)\
+            .grid(row=2, column=0, columnspan=2, pady=10)
+
+        act_row = 3
+        cols = ["status","count"]
+        self.active_tree = ttk.Treeview(frame, columns=cols, show="headings", height=15)
+        for c in cols:
+            self.active_tree.heading(c, text=c)
+            self.active_tree.column(c, width=120, anchor="center")
+        self.active_tree.grid(row=act_row, column=0, columnspan=2, sticky="nsew", padx=5, pady=5)
+        frame.rowconfigure(act_row, weight=1)
         frame.columnconfigure(1, weight=1)
 
     def _run_active_report(self):
         try:
             org_id = self._get_selected_org_id(self.active_org_cb)
-            n_sem = int(self.active_nsem.get())
-            rows = run_active_report(self.cursor, org_id, n_sem)
-            columns = ["status", "count"]
-            self._populate_tree(self.active_tree, columns, rows)
+            n_sem  = int(self.active_nsem.get())
+            rows   = run_active_report(self.cursor, org_id, n_sem)
+            cols   = ["status","count"]
+            self._populate_tree(self.active_tree, cols, rows)
+
         except Exception as e:
-            messagebox.showerror("Error", str(e))
-
-    def _populate_tree(self, tree, columns, rows):
-        tree.delete(*tree.get_children())
-        tree["columns"] = columns
-        for col in columns:
-            tree.heading(col, text=col)
-            tree.column(col, width=120)
-        for row in rows:
-            tree.insert('', 'end', values=row)
-
-    def _get_selected_org_id(self, combobox):
-        """Extract org_id from combobox selection."""
-        val = combobox.get()
-        if not val:
-            return 0
-        # Assumes format: 'Org Name (ID 3)'
-        if '(ID ' in val:
-            return int(val.split('(ID ')[1].split(')')[0])
-        return 0 
+            messagebox.showerror("Active Report Error", str(e))

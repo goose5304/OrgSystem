@@ -108,7 +108,7 @@ def authenticate():
         app = memberPOV(app_root, username=entered_username) 
         app_root.mainloop()
     else:
-        print(f"Login failed. Available member IDs: {list(credentials.keys())}")
+        # print(f"Login failed. Available member IDs: {list(credentials.keys())}")
         messagebox.showerror("Login Failed", "Invalid ID or password")
 
 def reset_credentials():
