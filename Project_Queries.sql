@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS member (
 -- Org Table
 CREATE TABLE IF NOT EXISTS org (
 	org_id INT(3) AUTO_INCREMENT PRIMARY KEY,
-	type VARCHAR(10),
+	type VARCHAR(20),
 	name VARCHAR(50) NOT NULL,	
 	active_members INT(4) NOT NULL,
 	total_members INT(4) NOT NULL

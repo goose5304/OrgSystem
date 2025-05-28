@@ -24,7 +24,7 @@ class AddNewMember:
                 return ["Add New Organization"]
 
         gender_opts = ["F", "M", "NA"]
-        status_opts = ["active", "inactive", "expelled", "suspended", "alumni"]
+        status_opts = ["Active", "Inactive", "Expelled", "Suspended", "Alumni"]
         role_opts = ["Member", "Executive Committee"]
         committee_opts = ["President", "Vice President", "Secretary", "Treasurer", "PIO", "Auditor"]
         sem_opts = ["1", "2"]

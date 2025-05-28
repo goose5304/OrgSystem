@@ -18,6 +18,7 @@ class DeleteMember:
         sid_entry = ttk.Entry(win)
         sid_entry.grid(row=0, column=1, padx=5, pady=5)
 
+
         def load_memberships():
             sid = sid_entry.get().strip()
             if not sid:
@@ -83,18 +84,19 @@ class DeleteMember:
                     values = tree.item(selected[0])['values']
                     org_id, _, ay, semester, role = values
                     
-                    self.cursor.execute("""
-                        DELETE FROM serves 
-                        WHERE student_id = ? AND org_id = ? AND ay = ? AND semester = ? AND role = ?
-                    """, (sid, org_id, ay, semester, role))
+                    # self.cursor.execute("""
+                    #     DELETE FROM serves 
+                    #     WHERE student_id = ? AND org_id = ? AND ay = ? AND semester = ? AND role = ?
+                    # """, (sid, org_id, ay, semester, role))
+                    self.cursor.execute("UPDATE serves SET status = 'Suspended' WHERE student_id = ?", (sid,))
                     
                     # Check if student has any remaining memberships
                     self.cursor.execute("SELECT COUNT(*) FROM serves WHERE student_id = ?", (sid,))
                     remaining = self.cursor.fetchone()[0]
                     
                     if remaining == 0:
-                        self.cursor.execute("DELETE FROM member WHERE student_id = ?", (sid,))
-                    
+                        # self.cursor.execute("DELETE FROM member WHERE student_id = ?", (sid,))
+                        self.cursor.execute("UPDATE serves SET status = 'Suspended' WHERE student_id = ?", (sid,))
                     self.conn.commit()
                     messagebox.showinfo("Success", "Membership record deleted successfully.")
                     win.destroy()
@@ -105,6 +107,6 @@ class DeleteMember:
 
             ttk.Button(win, text="Delete Selected", command=delete_selected).grid(row=3, column=0, columnspan=2, pady=10)
 
-        ttk.Button(win, text="Load Memberships", command=load_memberships).grid(row=1, column=0, columnspan=2, pady=5)
+        ttk.Button(win, text="Search Member", command=load_memberships).grid(row=1, column=0, columnspan=2, pady=5)
 
         
