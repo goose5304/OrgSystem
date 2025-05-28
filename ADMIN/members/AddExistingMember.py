@@ -251,7 +251,8 @@ class AddExistingMember:
                 # AY validation (two-digit)
                 if not (ay_s.isdigit() and ay_e.isdigit() and len(ay_s)==2 and len(ay_e)==2 and int(ay_s)<int(ay_e)):
                     return messagebox.showerror("Validation Error", "AY must be YY — YY, start < end.")
-
+                if int(ay_e) - int(ay_s) != 1:
+                    return messagebox.showerror("Validation Error", "Academic Year must be consecutive years (e.g., 22-23).")
                 ay = f"{ay_s}-{ay_e}"
                 if not validate_ay_format(ay):
                     return messagebox.showerror("Validation Error", "Academic Year must follow format 'YY-YY' with no spaces.")

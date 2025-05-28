@@ -193,6 +193,8 @@ class AddNewMember:
                     return messagebox.showerror("Validation Error", "Academic Year must be two-digit numbers.")
                 if int(ay_s) >= int(ay_e):
                     return messagebox.showerror("Validation Error", "Academic Year start must be less than end.")
+                if int(ay_e) - int(ay_s) != 1:
+                    return messagebox.showerror("Validation Error", "Academic Year must be consecutive years (e.g., 22-23).")
                 ay = f"{ay_s.zfill(2)}-{ay_e.zfill(2)}"
                 if not validate_ay_format(ay):
                     return messagebox.showerror("Validation Error", "Academic Year must follow format 'YY-YY'.")

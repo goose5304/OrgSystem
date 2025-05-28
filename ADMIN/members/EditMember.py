@@ -242,6 +242,9 @@ class EditMember:
                 except ValueError:
                     return messagebox.showerror("Validation Error", "Graduation date must be YYYY-MM-DD.")
 
+            if role == "Executive Committee" and not committee:
+                return messagebox.showerror("Validation Error", "Committee position is required for Executive Committee.")
+
             # Update DB - Note that batch is not included in the UPDATE statement
             self.cursor.execute("""
                 UPDATE serves SET status=?, role=?, committee=?, graduation_date=?
