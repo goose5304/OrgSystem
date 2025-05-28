@@ -38,9 +38,9 @@ def create_fees_tab(notebook, student_id):
 
         # Fetch fees for this student
         cursor.execute("""
-            SELECT transaction_date, sem, status, due_date, amount, purpose
+            SELECT DISTINCT transaction_date, sem, status, due_date, amount, purpose
             FROM fee
-            WHERE student_id = ?
+            WHERE student_id = ? AND status = "unpaid";
         """, (student_id,))
 
         rows = cursor.fetchall()
