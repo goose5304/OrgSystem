@@ -207,6 +207,11 @@ class AddNewMember:
                 # Semester & Batch
                 if not sem or not batch.isdigit() or len(batch)!=4:
                     return messagebox.showerror("Validation Error","Semester and 4-digit Batch are required.")
+                else:
+                    batch_year = int(batch)
+                    current_year = datetime.date.today().year
+                    if batch_year > current_year:
+                        return messagebox.showerror("Validation Error", f"Batch year cannot be in the future (max {current_year}).")
 
                 # Graduation date if alumni
                 if status=="alumni":
