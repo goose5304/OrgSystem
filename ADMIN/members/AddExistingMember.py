@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog
 from datetime import datetime
+import re
 
 class AddExistingMember:
     def __init__(self, parent, conn, cursor):
@@ -8,7 +9,6 @@ class AddExistingMember:
         self.conn = conn
         self.cursor = cursor
         self.show_add_existing_member()
-
 
     def show_add_existing_member(self):
         win = tk.Toplevel(self.parent.winfo_toplevel())
@@ -161,21 +161,47 @@ class AddExistingMember:
 
         role_var.trace_add("write", on_role_change)
 
+        def validate_ay_format(ay):
+            # Check if academic year follows the format 'YY-YY' with no spaces
+            pattern = r'^\d{2}-\d{2}$'
+            return bool(re.match(pattern, ay))
+
         # Search button (to unlock form)
         def search_member():
             sid = entries["Student ID"].get().strip()
             if not sid:
                 return messagebox.showerror("Error", "Please enter a Student ID before searching.")
-            self.cursor.execute("SELECT fname, minit, lname, suffix, gender, degprog FROM member WHERE student_id=?", (sid,))
+            
+            # Get member info
+            self.cursor.execute("""
+                SELECT fname, minit, lname, suffix, gender, degprog 
+                FROM member 
+                WHERE student_id=?
+            """, (sid,))
             result = self.cursor.fetchone()
             if not result:
                 return messagebox.showinfo("Not found", f"No member with ID {sid}.")
 
+            # Get batch from first membership record
+            self.cursor.execute("""
+                SELECT batch 
+                FROM serves 
+                WHERE student_id=? 
+                ORDER BY ay ASC, semester ASC 
+                LIMIT 1
+            """, (sid,))
+            batch_result = self.cursor.fetchone()
+            if not batch_result:
+                return messagebox.showinfo("Not found", f"No membership records found for {sid}.")
+            
+            batch = batch_result[0]
             fname, minit, lname, suffix, gender, degprog = result
+
             # Populate fields
             for fld, val in [("First Name", fname), ("Middle Initial", minit),
                             ("Last Name", lname), ("Suffix", suffix),
-                            ("Gender", gender), ("Degree Program", degprog)]:
+                            ("Gender", gender), ("Degree Program", degprog),
+                            ("Batch", batch)]:
                 e = entries[fld]
                 e.config(state="normal")
                 if isinstance(e, ttk.Combobox):
@@ -186,7 +212,7 @@ class AddExistingMember:
                 e.config(state="disabled")
 
             # Enable remaining fields
-            for fld in ["Status","Role","Committee","AY Start","AY End","Semester","Batch","Organization"]:
+            for fld in ["Status","Role","Committee","AY Start","AY End","Semester","Organization"]:
                 e = entries.get(fld)
                 if e:
                     e.config(state="normal")
@@ -202,16 +228,16 @@ class AddExistingMember:
         # Save logic
         def save_member():
             try:
-                sid    = entries["Student ID"].get().strip()
+                sid = entries["Student ID"].get().strip()
                 status = status_var.get().strip()
-                role   = role_var.get().strip()
-                comm   = committee_var.get().strip()
-                ay_s   = entries["AY Start"].get().strip()
-                ay_e   = entries["AY End"].get().strip()
-                sem    = sem_var.get().strip()
-                batch  = entries["Batch"].get().strip()
-                org_sel= org_var.get().strip()
-                grad   = grad_var.get().strip() if status=="alumni" else None
+                role = role_var.get().strip()
+                comm = committee_var.get().strip()
+                ay_s = entries["AY Start"].get().strip()
+                ay_e = entries["AY End"].get().strip()
+                sem = sem_var.get().strip()
+                batch = entries["Batch"].get().strip()  # This is now read-only
+                org_sel = org_var.get().strip()
+                grad = grad_var.get().strip() if status == "alumni" else None
 
                 # Student exists?
                 self.cursor.execute("SELECT 1 FROM member WHERE student_id=?", (sid,))
@@ -227,18 +253,20 @@ class AddExistingMember:
                     return messagebox.showerror("Validation Error", "AY must be YY — YY, start < end.")
 
                 ay = f"{ay_s}-{ay_e}"
+                if not validate_ay_format(ay):
+                    return messagebox.showerror("Validation Error", "Academic Year must follow format 'YY-YY' with no spaces.")
 
                 # Semester & Batch
-                if not (sem and batch.isdigit() and len(batch)==4):
-                    return messagebox.showerror("Validation Error", "Semester and 4-digit Batch required.")
+                if not sem:
+                    return messagebox.showerror("Validation Error", "Semester is required.")
 
                 # Graduation date if alumni
                 if status=="alumni":
                     if not grad:
                         return messagebox.showerror("Validation Error","Graduation date required for alumni.")
                     try:
-                        gd = datetime.datetime.strptime(grad,"%Y-%m-%d").date()
-                        if gd > datetime.date.today():
+                        gd = datetime.strptime(grad,"%Y-%m-%d").date()
+                        if gd > datetime.today().date():
                             return messagebox.showerror("Validation Error","Graduation date cannot be in the future.")
                     except ValueError:
                         return messagebox.showerror("Validation Error","Graduation date must be YYYY-MM-DD.")
@@ -250,7 +278,7 @@ class AddExistingMember:
                 # Exec checks
                 if role=="Executive Committee":
                     if not comm:
-                        return messagebox.showerror("Validation Error","Committee role required for exec.")
+                        return messagebox.showerror("Validation Error","Committee position is required for Executive Committee.")
                     if org_sel!="Add New Organization":
                         oid = int(org_sel.split(" - ")[0])
                         self.cursor.execute(
@@ -258,48 +286,49 @@ class AddExistingMember:
                             (oid, ay, sem, comm)
                         )
                         if self.cursor.fetchone():
-                            return messagebox.showerror("Validation Error",f"{comm} already assigned.")
+                            return messagebox.showerror("Validation Error",f"{comm} already assigned in this term.")
                     self.cursor.execute(
                         "SELECT 1 FROM serves WHERE student_id=? AND ay=? AND semester=? AND role='Executive Committee'",
-                        (sid, ay, sem)
+                        (int(sid), ay, sem)
                     )
                     if self.cursor.fetchone():
                         return messagebox.showerror("Validation Error","Student already exec elsewhere this term.")
                 else:
-                    comm = ""
+                    comm = ""  # prevent NULL in PK
 
-                # Handle new org
-                if org_sel=="Add New Organization":
-                    typ = new_type_ent.get().strip()
-                    nm  = new_name_ent.get().strip()
-                    if not (typ and nm):
-                        return messagebox.showerror("Validation Error","New org Type & Name required.")
-                    self.cursor.execute(
-                        "INSERT INTO org(type,name,active_members,total_members) VALUES(?,?,1,1)",
-                        (typ, nm)
-                    )
+                # --- DB Updates ---
+                try:
+                    # 1. Add organization if new
+                    if org_sel == "Add New Organization":
+                        org_type = new_type_ent.get().strip()
+                        org_name = new_name_ent.get().strip()
+                        if not (org_type and org_name):
+                            raise ValueError("Organization type and name required for new org.")
+                        self.cursor.execute(
+                            "INSERT INTO org (type, name) VALUES (?, ?)",
+                            (org_type, org_name)
+                        )
+                        oid = self.cursor.lastrowid
+                    else:
+                        oid = int(org_sel.split(" - ")[0])
+
+                    # 2. Add serves record
+                    self.cursor.execute("""
+                        INSERT INTO serves (student_id, org_id, ay, semester, batch, status, role, committee, graduation_date)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, (int(sid), oid, ay, sem, int(batch), status, role, comm, grad))
+
                     self.conn.commit()
-                    org_id = self.cursor.lastrowid
-                else:
-                    org_id = int(org_sel.split(" - ")[0])
-                    self.cursor.execute("UPDATE org SET total_members=total_members+1 WHERE org_id=?", (org_id,))
-                    if status=="active":
-                        self.cursor.execute("UPDATE org SET active_members=active_members+1 WHERE org_id=?", (org_id,))
-                    self.conn.commit()
+                    messagebox.showinfo("Success", "Membership added successfully.")
+                    win.destroy()
 
-                # Insert serves record
-                self.cursor.execute(
-                    "INSERT INTO serves(student_id,org_id,ay,semester,committee,batch,status,role,graduation_date)"
-                    " VALUES(?,?,?,?,?,?,?,?,?)",
-                    (sid, org_id, ay, sem, comm, batch, status, role, grad)
-                )
-                self.conn.commit()
+                except Exception as e:
+                    self.conn.rollback()
+                    messagebox.showerror("Error", f"Failed to add membership: {str(e)}")
 
-                messagebox.showinfo("Success","Member added successfully!")
-                win.destroy()
             except Exception as e:
-                self.conn.rollback()
-                messagebox.showerror("Error",f"Failed to save: {e}")
+                messagebox.showerror("Error", f"An error occurred: {str(e)}")
 
         save_btn = ttk.Button(win, text="Save", command=save_member, state="disabled")
-        save_btn.grid(row=row+1, column=0, columnspan=2, pady=10)
+        save_btn.grid(row=row+3, column=0, columnspan=2, pady=15)
+        win.grab_set()

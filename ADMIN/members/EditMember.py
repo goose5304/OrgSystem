@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
 import datetime
+import re
 
 class EditMember:
     def __init__(self, parent, conn, cursor, refresh_callback):
@@ -32,6 +33,11 @@ class EditMember:
             for w in self.widgets.values():
                 w.destroy()
             self.widgets.clear()
+
+        def validate_ay_format(ay):
+            # Check if academic year follows the format 'YY-YY' with no spaces
+            pattern = r'^\d{2}-\d{2}$'
+            return bool(re.match(pattern, ay))
 
         def load_member():
             sid = sid_entry.get().strip()
@@ -80,6 +86,13 @@ class EditMember:
             membs = self.cursor.fetchall()
             if not membs:
                 return messagebox.showinfo("Info", "No memberships for this student.")
+
+            # Check for invalid academic year formats
+            invalid_ay = [m[2] for m in membs if not validate_ay_format(m[2])]
+            if invalid_ay:
+                messagebox.showwarning("Warning", 
+                    f"Found invalid academic year formats: {', '.join(invalid_ay)}\n"
+                    "Please ensure all academic years follow the format 'YY-YY' with no spaces.")
 
             opts = []
             self.map = {}
@@ -189,6 +202,7 @@ class EditMember:
             self.widgets["Committee"].set(d["committee"])
             self.widgets["Semester"].set(d["semester"])
 
+            # Batch field is always disabled and cannot be changed
             self.widgets["Batch"].config(state="normal")
             self.widgets["Batch"].delete(0, tk.END)
             self.widgets["Batch"].insert(0, d["batch"])
@@ -228,7 +242,7 @@ class EditMember:
                 except ValueError:
                     return messagebox.showerror("Validation Error", "Graduation date must be YYYY-MM-DD.")
 
-            # Update DB
+            # Update DB - Note that batch is not included in the UPDATE statement
             self.cursor.execute("""
                 UPDATE serves SET status=?, role=?, committee=?, graduation_date=?
                 WHERE student_id=? AND org_id=? AND ay=? AND semester=?
