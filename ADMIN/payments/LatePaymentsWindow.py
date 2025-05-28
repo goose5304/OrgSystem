@@ -125,8 +125,7 @@ class LatePaymentsWindow:
                 JOIN org o ON s.org_id = o.org_id
                 JOIN fee f ON m.student_id = f.student_id 
                     AND o.org_id = f.org_id 
-                    AND f.status = 'paid'
-                    AND f.date_of_payment > f.due_date
+                    AND f.status = 'late'  # Changed from 'paid' to 'late'
                 WHERE o.org_id = ?
                     AND f.ay = ?
                     AND f.sem = ?
