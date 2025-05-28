@@ -44,8 +44,12 @@ def create_fees_tab(notebook, student_id):
         """, (student_id,))
 
         rows = cursor.fetchall()
-        for row in rows:
-            tree.insert("", "end", values=row)
+        if rows:
+            for row in rows:
+                tree.insert("", "end", values=row)
+        else:
+            msg = ttk.Label(tab, text="No pending fees.", foreground="green", font=("Arial", 12, "italic"))
+            msg.pack(pady=(10, 0))
 
         conn.close()
     except mariadb.Error as e:
